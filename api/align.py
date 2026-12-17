@@ -48,15 +48,22 @@ class Cue:
     quote: str
 
 
+def state_i_raw(norms: list[str]) -> int | None:
+    return next((i for i, n in enumerate(norms) if n in lexicon.STATE_REFS or n in lexicon.AMOUNT_REFS), None)
+
+
 def cues(utterances: list[Utterance], words: dict[str, Word]) -> list[Cue]:
     out: list[Cue] = []
     for u in utterances:
         toks = [words[i] for i in u.word_ids]
         norms = [norm(w.text) for w in toks]
-        ings = [(i, lexicon.ingredient_of(w.text)) for i, w in enumerate(toks)]
-        ings = [(i, n) for i, n in ings if n]
+        ings = lexicon.find_ingredients([w.text for w in toks])
         verbs = [(i, lexicon.verb_of(w.text)) for i, w in enumerate(toks)]
-        verbs = [(i, v) for i, v in verbs if v]
+        # "paani ... add nahi karna": a verb negated within the next three words is an instruction
+        # not to act, which has no moment to show.
+        verbs = [(i, v) for i, v in verbs if v and not any(n in lexicon.NEGATIONS for n in norms[i + 1:i + 4])]
+        if not verbs and any(n in lexicon.NEGATIONS for n in norms) and state_i_raw(norms) is None:
+            continue
         state_i = next((i for i, n in enumerate(norms) if n in lexicon.STATE_REFS), None)
         amount_i = next((i for i, n in enumerate(norms) if n in lexicon.AMOUNT_REFS), None)
 
@@ -114,8 +121,13 @@ def events(frames: list[FrameObs], boundaries: list[int] | None = None) -> list[
         return sum(1 for b in cuts if b <= ms)
 
     def key(f: FrameObs):
-        ing = next((n for n in (lexicon.vision_ingredient(x) for x in f.ingredients) if n), None)
-        return (lexicon.action_kind(f.action), ing, f.occluded)
+        kind = lexicon.action_kind(f.action)
+        ing = None
+        if kind in ("pour", "add", "gesture"):
+            ing = lexicon.action_ingredient(f.action)  # "pouring salt": the thing moving, not the bowl
+        if ing is None:
+            ing = next((n for n in (lexicon.vision_ingredient(x) for x in f.ingredients) if n), None)
+        return (kind, ing, f.occluded)
 
     def flush():
         if not cur:
@@ -199,7 +211,12 @@ def _decide(cue: Cue, scored: list[tuple[float, Score, VisualEvent]], anchor: Vi
     order = {e.id: i for i, e in enumerate(evs)}
 
     def same_moment(a: VisualEvent, b: VisualEvent) -> bool:
-        return abs(order[a.id] - order[b.id]) <= 1 and a.ingredient == b.ingredient and a.state == b.state
+        """Neighbouring events, or the same kind of action on the same food under a second apart
+        (one pour split by a frame the model described differently)."""
+        if abs(order[a.id] - order[b.id]) <= 1 and a.ingredient == b.ingredient and a.state == b.state:
+            return True
+        gap = max(a.interval_ms[0], b.interval_ms[0]) - min(a.interval_ms[1], b.interval_ms[1])
+        return a.kind == b.kind and a.kind != "state" and a.ingredient == b.ingredient and gap <= 1000
 
     distinct = [(t, e) for t, _, e in scored[1:] if not same_moment(top, e)]
     margin = round(top_total - distinct[0][0], 4) if distinct else 1.0
@@ -219,7 +236,7 @@ def match_state_before_action(cue: Cue, evs: list[VisualEvent], boundaries: list
     win = window(cue, boundaries, duration_ms)
     want_anchor = {"add": ("pour", "add")}.get(cue.action or "", ("pour", "add"))
     anchors = [e for e in evs if _in(e, win) and e.kind in want_anchor
-               and (cue.action_ingredient is None or e.ingredient == cue.action_ingredient)]
+               and (cue.action_ingredient is None or lexicon.compatible(e.ingredient, cue.action_ingredient))]
     if not anchors:
         what = cue.action_ingredient or "the next ingredient"
         return Match(cue, "needs_confirmation", None, None, None,
@@ -238,7 +255,7 @@ def match_state_before_action(cue: Cue, evs: list[VisualEvent], boundaries: list
             continue
         if e.visibility < MIN_VISIBILITY:                 # hard: can't see it
             continue
-        if cue.ingredient and e.ingredient and e.ingredient != cue.ingredient:
+        if cue.ingredient and e.ingredient and not lexicon.compatible(e.ingredient, cue.ingredient):
             continue                                      # hard: a different ingredient
         semantic = (0.6 if e.ingredient == cue.ingredient and cue.ingredient else 0.2 if e.ingredient is None else 0.0)
         semantic += 0.4 if _known(e.state) else 0.0
@@ -270,10 +287,10 @@ def match_amount(cue: Cue, evs: list[VisualEvent], boundaries: list[int], durati
     for e in evs:
         if not _in(e, win) or e.visibility < MIN_VISIBILITY:
             continue
-        if cue.ingredient and e.ingredient and e.ingredient != cue.ingredient:
+        if cue.ingredient and e.ingredient and not lexicon.compatible(e.ingredient, cue.ingredient):
             continue
         kind_w = {"gesture": 1.0, "add": 0.7, "pour": 0.7}.get(e.kind, 0.2)
-        ing_w = 1.0 if (cue.ingredient and e.ingredient == cue.ingredient) else 0.5 if e.ingredient is None else 0.0
+        ing_w = 1.0 if (cue.ingredient and e.ingredient == cue.ingredient) else 0.8 if (cue.ingredient and lexicon.compatible(e.ingredient, cue.ingredient) and e.ingredient) else 0.5 if e.ingredient is None else 0.0
         semantic = round(0.6 * kind_w + 0.4 * ing_w, 4)
         centre = (e.interval_ms[0] + e.interval_ms[1]) // 2
         gap = centre - (cue.speech_ms[0] + cue.speech_ms[1]) // 2
@@ -290,14 +307,17 @@ def match_amount(cue: Cue, evs: list[VisualEvent], boundaries: list[int], durati
 
 def match_action(cue: Cue, evs: list[VisualEvent], boundaries: list[int], duration_ms: int) -> Match:
     win = window(cue, boundaries, duration_ms)
-    kinds = {"add": ("add", "pour"), "roast": ("stir", "state"), "stir": ("stir",), "cook": ("state", "stir")}.get(cue.action or "", ())
+    kinds = {"add": ("add", "pour"), "roast": ("stir", "state"), "fry": ("stir", "state", "add"), "stir": ("stir",),
+             "cook": ("state", "stir")}.get(cue.action or "", ())
+    if not cue.action_ingredient:
+        kinds = ()  # "add it now": with no named food there is nothing specific to look for
     scored = []
     for e in evs:
         if not _in(e, win) or e.kind not in kinds or e.visibility < MIN_VISIBILITY:
             continue
-        if cue.action_ingredient and e.ingredient and e.ingredient != cue.action_ingredient:
+        if cue.action_ingredient and e.ingredient and not lexicon.compatible(e.ingredient, cue.action_ingredient):
             continue
-        semantic = 0.5 + (0.5 if cue.action_ingredient and e.ingredient == cue.action_ingredient else 0.0)
+        semantic = 0.5 + (0.5 if cue.action_ingredient and e.ingredient and lexicon.compatible(e.ingredient, cue.action_ingredient) else 0.0)
         gap = e.interval_ms[0] - cue.speech_ms[0]
         parts = Score(total=0, semantic=semantic, visibility=e.visibility, sequence=1.0, proximity=_proximity(gap), margin=0)
         total = _score(semantic, e.visibility, 1.0, parts.proximity)

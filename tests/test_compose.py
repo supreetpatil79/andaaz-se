@@ -111,3 +111,40 @@ def test_sampling_is_denser_around_spoken_references():
     near = [x for x in t if 19_000 <= x <= 23_000]
     far = [x for x in t if 2_000 <= x <= 6_000]
     assert len(near) > 2 * len(far)
+
+
+def test_each_ingredient_gets_the_amount_said_before_it():
+    q = compose.spoken_quantities("यहाँ पर आधा चम्मच काली मिर्च पाउडर, हाफ टीस्पून लाल मिर्च पाउडर डाल रही हूँ", {})
+    assert q["black pepper"].text == "आधा चम्मच" and q["black pepper"].grams is None
+    assert q["chilli powder"].value == 0.5 and q["chilli powder"].unit == "teaspoon"
+
+
+def test_tablespoons_are_volume_without_invented_grams():
+    q = compose.spoken_quantities("तो मैं यहाँ पे 3 टेबलस्पून कॉर्नफ्लोर और 2 टेबलस्पून मैदा ऐड कर रही हूँ", {})
+    assert (q["cornflour"].value, q["maida"].value) == (3, 2)
+    assert q["maida"].grams is None and "no cited density" in q["maida"].derivation
+
+
+def test_vague_amount_before_one_ingredient_does_not_leak_to_another():
+    q = compose.spoken_quantities("थोड़ा सा नमक और 2 टेबलस्पून मैदा", {})
+    assert q["salt"].source == "unknown" and q["maida"].source == "spoken"
+
+
+def test_negated_instruction_is_not_a_step():
+    words, u = say("पानी वगैरह हमें यहाँ पे कुछ भी एड नहीं करना है", 5_000)
+    steps, _, _, _ = run(words, u, [])
+    assert steps == []
+
+
+def test_flour_seen_is_compatible_with_maida_said():
+    from api import lexicon
+    assert lexicon.vision_ingredient("white flour") == "flour" and lexicon.compatible("flour", "maida")
+    assert lexicon.compatible("salt", "maida") and not lexicon.compatible("salt", "carrot")  # white powders look alike
+    assert [n for _, n in lexicon.find_ingredients("आधा चम्मच काली मिर्च पाउडर".split())] == ["black pepper"]
+
+
+def test_negation_elsewhere_in_the_sentence_keeps_the_instruction():
+    words, u = say("तो मैं यहाँ पे 3 टेबलस्पून कॉर्नफ्लोर ऐड कर रही हूँ अगर कोटिंग नहीं आ रही है", 5_000)
+    steps, _, ingredients, _ = run(words, u, [])
+    assert len(steps) == 1
+    assert next(g for g in ingredients if g.name == "cornflour").quantity.value == 3

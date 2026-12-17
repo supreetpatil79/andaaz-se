@@ -125,9 +125,7 @@ def transcript_ingredients(recipe: dict) -> set[str]:
     words = {w["id"]: w for w in recipe["words"]}
     found = set()
     for u in recipe["utterances"]:
-        for wid in u["word_ids"]:
-            if (name := lexicon.ingredient_of(words[wid]["text"])) is not None:
-                found.add(name)
+        found |= {n for _, n in lexicon.find_ingredients([words[w]["text"] for w in u["word_ids"]])}
     return found
 
 

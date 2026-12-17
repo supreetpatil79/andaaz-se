@@ -1,0 +1,152 @@
+{
+  "_comment": "Deterministic conversion only. Utensil volumes are NOT assumed: a family member calibrates them (e.g. 'our katori = 150 ml'). Densities are approximate bulk densities in g/ml; sources listed. Unlisted ingredients stay in household units. Teaspoon (5 ml) and tablespoon (15 ml) are the metric spoon definitions.",
+  "units": {
+    "katori": {
+      "aliases": [
+        "katori",
+        "कटोरी",
+        "bowl"
+      ],
+      "calibrate": true
+    },
+    "cup": {
+      "aliases": [
+        "cup",
+        "कप"
+      ],
+      "calibrate": true
+    },
+    "glass": {
+      "aliases": [
+        "glass",
+        "गिलास"
+      ],
+      "calibrate": true
+    },
+    "chammach": {
+      "aliases": [
+        "chammach",
+        "chamach",
+        "चम्मच",
+        "spoon"
+      ],
+      "calibrate": true
+    },
+    "bada_chammach": {
+      "aliases": [
+        "bada chammach",
+        "tablespoon spoon"
+      ],
+      "calibrate": true
+    },
+    "litre": {
+      "aliases": [
+        "litre",
+        "liter",
+        "लीटर"
+      ],
+      "ml": 1000
+    },
+    "ml": {
+      "aliases": [
+        "ml",
+        "मिली"
+      ],
+      "ml": 1
+    },
+    "kilo": {
+      "aliases": [
+        "kilo",
+        "kg",
+        "किलो"
+      ],
+      "g": 1000
+    },
+    "gram": {
+      "aliases": [
+        "gram",
+        "grams",
+        "g",
+        "ग्राम"
+      ],
+      "g": 1
+    },
+    "teaspoon": {
+      "aliases": [
+        "teaspoon",
+        "टीस्पून",
+        "tsp",
+        "छोटा चम्मच"
+      ],
+      "ml": 5
+    },
+    "tablespoon": {
+      "aliases": [
+        "tablespoon",
+        "टेबलस्पून",
+        "टेबल स्पून",
+        "tbsp"
+      ],
+      "ml": 15
+    }
+  },
+  "vague": [
+    "थोड़ा",
+    "थोड़ी",
+    "थोड़ा सा",
+    "थोड़ी सी",
+    "इतना",
+    "इतनी",
+    "चुटकी",
+    "मुट्ठी",
+    "अंदाज़ से",
+    "thoda",
+    "thodi",
+    "itna",
+    "chutki",
+    "mutthi",
+    "andaaz se",
+    "jitna chahiye"
+  ],
+  "density_g_per_ml": {
+    "milk": {
+      "value": 1.03,
+      "source": "USDA FoodData Central, whole milk (244 g per 236.6 ml cup)"
+    },
+    "ghee": {
+      "value": 0.91,
+      "source": "USDA FoodData Central, butter oil anhydrous (12.8 g per 14.8 ml tbsp)"
+    },
+    "sugar": {
+      "value": 0.85,
+      "source": "USDA FoodData Central, granulated sugar (200 g per 236.6 ml cup)"
+    },
+    "water": {
+      "value": 1.0,
+      "source": "definition"
+    }
+  },
+  "numbers": {
+    "ek": 1,
+    "एक": 1,
+    "do": 2,
+    "दो": 2,
+    "teen": 3,
+    "तीन": 3,
+    "char": 4,
+    "चार": 4,
+    "aadha": 0.5,
+    "आधा": 0.5,
+    "dedh": 1.5,
+    "डेढ़": 1.5,
+    "paav": 0.25,
+    "पाव": 0.25,
+    "हाफ": 0.5,
+    "half": 0.5,
+    "वन": 1,
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "ढाई": 2.5
+  }
+}

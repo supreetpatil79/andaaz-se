@@ -30,37 +30,75 @@ def measures() -> dict:
 # ---------------------------------------------------------------- quantities
 
 
-def spoken_quantity(quote: str, ingredient: str | None, calibration: dict[str, float]) -> Quantity:
-    """Explicit number + unit from the words; grams only via calibration and a cited density."""
+def _convert(value: float, unit: str, text: str, ingredient: str | None, calibration: dict[str, float]) -> Quantity:
     m = measures()
-    toks = [norm(t) for t in tokens(quote)]
-    text = " ".join(tokens(quote))
-    if any(norm(v) in " ".join(toks) for v in m["vague"]):
-        return Quantity(text=None, source="unknown", derivation="Said vaguely (e.g. 'thoda sa'); needs the family.")
+    spec = m["units"][unit]
+    q = Quantity(text=text, value=value, unit=unit, source="spoken")
+    if "g" in spec:
+        q.grams, q.derivation = value * spec["g"], "spoken weight"
+        return q
+    ml = spec.get("ml") or calibration.get(unit)
+    dens = m["density_g_per_ml"].get(ingredient or "")
+    if ml and dens:
+        q.grams = round(value * ml * dens["value"])
+        origin = "spoken volume" if "ml" in spec else f"family-calibrated {unit} = {ml:g} ml"
+        q.derivation = f"{value:g} × {ml:g} ml ({origin}) × {dens['value']} g/ml ({dens['source']})"
+    elif spec.get("calibrate") and not ml:
+        q.derivation = f"'{unit}' not calibrated; grams not computed."
+    elif ml:
+        q.derivation = f"{value:g} × {ml:g} ml; no cited density for {ingredient or 'this'}, so no grams."
+    return q
+
+
+def _amount_before(raw: list[str], idx: int, calibration: dict[str, float], ingredient: str | None) -> Quantity | None:
+    """Number + unit, or a vague amount word, in the three tokens before an ingredient mention."""
+    m = measures()
+    toks = [norm(t) for t in raw]
     numbers = {norm(k): v for k, v in m["numbers"].items()}
-    for i, t in enumerate(toks):
-        value = numbers.get(t)
-        if value is None:
-            try:
-                value = float(t)
-            except ValueError:
-                continue
-        nxt = toks[i + 1] if i + 1 < len(toks) else ""
-        for unit, spec in m["units"].items():
-            if nxt in {norm(a) for a in spec["aliases"]}:
-                q = Quantity(text=f"{tokens(quote)[i]} {tokens(quote)[i + 1]}", value=value, unit=unit, source="spoken")
-                if "g" in spec:
-                    q.grams, q.derivation = value * spec["g"], "spoken weight"
-                    return q
-                ml = spec.get("ml") or calibration.get(unit)
-                dens = m["density_g_per_ml"].get(ingredient or "")
-                if ml and dens:
-                    q.grams = round(value * ml * dens["value"])
-                    origin = "spoken volume" if "ml" in spec else f"family-calibrated {unit} = {ml:g} ml"
-                    q.derivation = f"{value:g} × {ml:g} ml ({origin}) × {dens['value']} g/ml ({dens['source']})"
-                elif spec.get("calibrate") and not ml:
-                    q.derivation = f"'{unit}' not calibrated; grams not computed."
-                return q
+    vague = {norm(v) for v in m["vague"]}
+    units = {norm(a): u for u, spec in m["units"].items() for a in spec["aliases"]}
+    lo = max(0, idx - 3)
+    for i in range(idx - 1, lo - 1, -1):
+        if toks[i] in units and i > 0:
+            n = toks[i - 1]
+            value = numbers.get(n)
+            if value is None:
+                try:
+                    value = float(n)
+                except ValueError:
+                    value = None
+            if value is not None:
+                return _convert(value, units[toks[i]], f"{raw[i - 1]} {raw[i]}", ingredient, calibration)
+    if any(t in vague for t in toks[lo:idx]):
+        said = next(raw[i] for i in range(lo, idx) if toks[i] in vague)
+        return Quantity(text=None, source="unknown", derivation=f"Said vaguely (\"{said}\"); needs the family.")
+    return None
+
+
+def spoken_quantities(quote: str, calibration: dict[str, float]) -> dict[str, Quantity]:
+    """Amount for each ingredient mentioned, from the words right before it."""
+    raw = tokens(quote)
+    out: dict[str, Quantity] = {}
+    for idx, name in lexicon.find_ingredients(raw):
+        q = _amount_before(raw, idx, calibration, name)
+        if q is not None and (name not in out or out[name].source == "unknown"):
+            out[name] = q
+    return out
+
+
+def spoken_quantity(quote: str, ingredient: str | None, calibration: dict[str, float]) -> Quantity:
+    """The amount said for one ingredient (or the first amount said, if none is named)."""
+    found = spoken_quantities(quote, calibration)
+    if ingredient in found:
+        return found[ingredient]
+    if ingredient is None and found:
+        return next(iter(found.values()))
+    raw = tokens(quote)
+    q = _amount_before(raw + ["_"], len(raw), calibration, ingredient)
+    if q is not None and q.source == "spoken":
+        return q
+    if any(norm(v) in " ".join(norm(t) for t in raw) for v in measures()["vague"]):
+        return Quantity(text=None, source="unknown", derivation="Said vaguely (e.g. 'thoda sa'); needs the family.")
     return Quantity(text=None, source="unknown", derivation="No amount was said.")
 
 
@@ -71,11 +109,13 @@ def conflicts(cue: align.Cue, match: align.Match, evs: list[VisualEvent], win: t
               frames: list[FrameObs]) -> list[Conflict]:
     """Speech vs vision. Uses every ingredient label of every clear frame in the window."""
     out: list[Conflict] = []
-    seen = {lexicon.vision_ingredient(x) for f in frames if win[0] <= f.ms <= win[1]
-            and f.visibility >= align.MIN_VISIBILITY and not f.occluded for x in f.ingredients}
+    clear = [f for f in frames if win[0] <= f.ms <= win[1] and f.visibility >= align.MIN_VISIBILITY and not f.occluded]
+    seen = {lexicon.vision_ingredient(x) for f in clear for x in f.ingredients}
+    seen |= {lexicon.action_ingredient(f.action) for f in clear}
     seen.discard(None)
     spoken = cue.ingredient
-    if spoken and seen and spoken not in seen:
+    if spoken and seen and not any(lexicon.compatible(spoken, x) for x in seen if not x.startswith("other:")) \
+            and any(not x.startswith("other:") for x in seen):
         others = sorted(i for i in seen if not i.startswith("other:"))
         if others:
             out.append(Conflict(kind="ingredient", speech=spoken,
@@ -181,12 +221,17 @@ def compose(utts: list[Utterance], words: list[Word], frames: list[FrameObs], ma
                           reason=m.reason or "", clips=Clips(see_ms=see, hear_ms=hear)))
         if (q := _question(ev, cue, m, status, len(questions))) is not None:
             questions.append(q)
-        for ing in {cue.ingredient, cue.action_ingredient} - {None}:
+        amounts = spoken_quantities(u.text, calibration)
+        # The cue's own foods, plus any food said with an explicit amount ("3 tablespoon cornflour").
+        # A passing mention ("the salt went into the water") is not an ingredient.
+        mentioned = {n for n, q in amounts.items() if q.source == "spoken"} | ({cue.ingredient, cue.action_ingredient} - {None})
+        for ing in sorted(mentioned):
             entry = ingredients.setdefault(ing, Ingredient(name=ing, quantity=Quantity(), evidence_ids=[]))
-            entry.evidence_ids.append(ev.id)
-            target = cue.action_ingredient if cue.kind == "state_before_action" else cue.ingredient
-            if ing == target and ev.quantity.source != "unknown":
-                entry.quantity = ev.quantity
+            if ev.id not in entry.evidence_ids:
+                entry.evidence_ids.append(ev.id)
+            q = amounts.get(ing)
+            if q is not None and q.source != "unknown" and entry.quantity.source == "unknown":
+                entry.quantity = q
 
     # Order by what was observed: a step whose visual evidence came first goes first, even if the
     # words came later. Unlinked steps keep their spoken position.

@@ -54,8 +54,54 @@ python -m eval.fixtures                        # constructed cases → eval/fixt
 
 ## Status
 
-**Pending: no real footage scored yet.** No real cooking clip has been processed and annotated, so there are no real-world results.
-[eval/report.md](../eval/report.md) is generated from annotations and currently says so.
+**No family footage yet; no held-out results.** One openly licensed real clip has been
+processed and scored as a *tuning* clip (below). It was used to find and fix bugs, so its numbers
+are in-sample and are not evidence of generalisation.
+
+## Real footage: licensed development clip (tuning, in-sample)
+
+Clip: a 90 s excerpt (90–180 s) of *Restaurant Style Crispy Baby Corn Manchurian Recipe*, by
+Kitchen ke Kisse by Diksha, CC BY 3.0, via Wikimedia Commons. Provenance and checksums are in
+[eval/external/SOURCES.md](../eval/external/SOURCES.md).
+- It has Hindi voiceover narration over overhead footage.
+- Labels were committed before the first run (commit `4aa7e23`). They were written by the
+  coding assistant from 1 fps contact sheets; speech spans are approximate.
+- There are two answerable pointing-word cues: *थोड़ा सा नमक* (a little salt) and *थोड़ा सा
+  और मैदा* (a little more maida).
+
+| Run | Ours: right moment | Ours: mean error | Nearest timestamp: right moment | Nearest timestamp: mean error | Ingredient recall (ours) |
+|---|---|---|---|---|---|
+| Baseline (pipeline 0.2.0, before any change) | 0/2 (abstained on both) | n/a | 2/2 | 1.20 s | 0/6 |
+| After fixes (pipeline 0.3.2) | 2/2 | 0.45 s (n=2) | 1/2 | 1.71 s (n=2) | 6/6 (precision 6/7) |
+
+The baseline's nearest-timestamp result differs between runs because the speech timeline changed.
+
+What the baseline exposed, and what changed:
+
+| Failure seen | Cause | Change (with regression test) |
+|---|---|---|
+| Garbled quotes ("थोड़ा अब सा हम नमक थोड़ा और सा") | Overlapping audio pieces worded the overlap differently; both were kept and interleaved | Fuzzy seam alignment, falling back to a cut at the middle of the overlap |
+| Ingredient recall 0/6 | Vocabulary covered only gajar halwa | Added salt, spices, flours, oil, baby corn, and two-word names |
+| Vision named baby corn "banana" or "potatoes" | The model guessed unfamiliar food | Prompt asks it to describe unsure foods; flours, salt and sugar count as one "white powder" group |
+| Salt cue flagged as a false contradiction | Salt appeared only in the action text ("pouring salt") | Action text names the food being added |
+| "3 tablespoon cornflour" lost | One "नहीं" elsewhere in the sentence dropped it | Negation applies only to the verb it follows |
+| Maida cue abstained (margin 0.007) | One pour split by a frame described differently | Same action on the same food less than 1 s apart counts as one moment |
+
+Still wrong after the fixes:
+- **Duplicate link.** The "3 टेबलस्पून कॉर्नफ्लोर" sentence was also linked to the maida pour,
+  so two steps point at the same frame.
+- **Not visually linked.** Red chilli, mixing and frying steps were not linked (`speech_only`).
+- **One ingredient "false positive": oil.** It is used on screen at 71 s, but it was missing from
+  the labels. The labels were not changed after scoring.
+- **Salt amount.** The salt was said as "थोड़ा सा", so it correctly stays unknown and is asked
+  of the family.
+
+Cost and latency on a cold run of the 90 s clip (pipeline 0.3.0):
+- 215 s end to end, of which 210 s was vision.
+- About 57 model calls.
+- $0.133 estimated.
+- The first run (0.2.0) took 270 s and cost $0.136.
+- Re-runs reuse cached calls: 32 s, $0.00.
 
 ## Controlled fixtures (constructed, not real footage)
 

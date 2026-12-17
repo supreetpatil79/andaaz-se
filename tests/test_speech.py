@@ -76,3 +76,19 @@ def test_localise_reports_unconfirmed_when_no_slice_holds_the_word():
     # Word straddles the centre of a short parent: both halves still contain it -> overlap kept.
     found = FakeTranscriber(24_900, 25_100).localise("ऐसी", 22_000, 28_000)
     assert found and found[0] <= 24_900 and 25_100 <= found[1]
+
+
+def test_differently_worded_overlap_is_not_interleaved():
+    # Real failure: both overlapping pieces kept, words interleaved by time.
+    a = seg(0, 0, 6000, "तो इसी स्टेज पर हम इसमें थोड़ा सा नमक और")
+    b = seg(1, 4500, 10_500, "हम इसमें थोड़ा सा नमक ऐड करेंगे")
+    words = [t.text for t in speech.merge([a, b])]
+    assert words == ["तो", "इसी", "स्टेज", "पर", "हम", "इसमें", "थोड़ा", "सा", "नमक", "ऐड", "करेंगे"]
+
+
+def test_unmatched_overlap_is_cut_at_the_middle_of_the_overlap():
+    a = seg(0, 0, 6000, "एक दो तीन चार पांच छह")
+    b = seg(1, 4500, 10_500, "सात आठ नौ दस ग्यारह बारह")
+    words = [t.text for t in speech.merge([a, b])]
+    assert len(words) < 12 and words[0] == "एक" and words[-1] == "बारह"
+    assert len(words) == len(set(words))

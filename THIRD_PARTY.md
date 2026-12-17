@@ -53,6 +53,15 @@ Transitive dependencies are pinned in `web/package-lock.json`.
 - **Family footage:** shown with the cook's permission and included in Git only if cleared for
   redistribution.
 
+## Development footage
+
+"Restaurant Style Crispy Baby Corn Manchurian Recipe | Indo Chinese Starter | Crispy Chilli Baby
+Corn" by Kitchen ke kisse by Diksha, CC BY 3.0, via Wikimedia Commons:
+https://commons.wikimedia.org/wiki/File:Restaurant_Style_Crispy_Baby_Corn_Manchurian_Recipe_-_Indo_Chinese_Starter_-_Crispy_Chilli_Baby_Corn.webm
+
+An excerpt (90–180 s, trimmed and re-encoded) is used for development and evaluation only. It is
+not committed. See `eval/external/SOURCES.md`.
+
 ## AI assistance
 
 - Claude Code (Anthropic) was used as a coding assistant.

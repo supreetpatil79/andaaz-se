@@ -22,7 +22,7 @@ DENSE_AROUND_CHANGE_MS = 750
 MIN_GAP_MS = 200
 MAX_FRAMES = 160
 BATCH = 8
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 
 SYSTEM = """You inspect ordered still images taken from a home cooking video.
 Return JSON only, no prose, matching exactly:
@@ -30,7 +30,9 @@ Return JSON only, no prose, matching exactly:
 "action":string,"state":string,"visibility":number,"occluded":boolean,"ambiguity":string|null}]}
 Rules:
 - One entry per supplied frame id, using only the supplied ids.
-- ingredients: foods visible in the pan or being added (plain English, e.g. "grated carrots", "milk").
+- ingredients: foods visible in the pan or bowl or being added, in plain English (e.g. "grated carrots",
+  "milk", "white flour"). Name a food only if you are confident what it is; otherwise describe it
+  (e.g. "pale yellow pieces", "white powder", "red powder"). Never guess a specific dish or food.
 - action: what the hands/utensil are doing right now (e.g. "stirring", "pouring milk", "holding up a
   spoonful of ghee", "none").
 - state: observable texture/colour/movement of the main food (e.g. "bright orange, dry, separate

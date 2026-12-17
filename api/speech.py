@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import tempfile
 import unicodedata
+from difflib import SequenceMatcher
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -99,19 +100,41 @@ class _Tok:
     n: int    # token count of its segment
 
 
+def _cut_points(prev: list[str], nxt: list[str], prev_seg: Segment, seg: Segment) -> tuple[int, int]:
+    """Where to stop the previous segment's tokens and start the next one's.
+
+    1. Exact suffix/prefix overlap (cheap, common).
+    2. Longest common run of >= 2 normalised tokens near the seam (the model often words the
+       overlap slightly differently).
+    3. Otherwise cut both at the middle of the time overlap, by interpolated position.
+    """
+    k = overlap_len(prev, nxt)
+    if k:
+        return len(prev), k
+    tail, head = [norm(t) for t in prev[-15:]], [norm(t) for t in nxt[:15]]
+    m = SequenceMatcher(a=tail, b=head, autojunk=False).find_longest_match(0, len(tail), 0, len(head))
+    if m.size >= 2:
+        return len(prev) - len(tail) + m.a, m.b
+    mid = (seg.interval_ms[0] + prev_seg.interval_ms[1]) / 2
+    ps, pe = prev_seg.interval_ms
+    keep_prev = round(len(prev) * max(0.0, min(1.0, (mid - ps) / max(1, pe - ps))))
+    ns, ne = seg.interval_ms
+    skip_next = round(len(nxt) * max(0.0, min(1.0, (mid - ns) / max(1, ne - ns))))
+    return keep_prev, skip_next
+
+
 def merge(segments: list[Segment]) -> list[_Tok]:
-    """Join segment texts, dropping tokens repeated in the time overlap of adjacent segments."""
-    merged: list[_Tok] = []
-    prev: Segment | None = None
-    prev_toks: list[str] = []
+    """Join segment texts so each stretch of time is represented by one segment's words."""
+    pieces: list[tuple[Segment, list[str], int, int]] = []  # seg, tokens, first kept, end kept
     for seg in sorted(segments, key=lambda s: s.interval_ms[0]):
         toks = tokens(seg.text)
-        skip = 0
-        if prev and seg.interval_ms[0] < prev.interval_ms[1]:
-            skip = overlap_len(prev_toks, toks)
-        merged.extend(_Tok(t, seg, i, len(toks)) for i, t in enumerate(toks) if i >= skip)
-        prev, prev_toks = seg, toks
-    return merged
+        start = 0
+        if pieces and seg.interval_ms[0] < pieces[-1][0].interval_ms[1]:
+            pseg, ptoks, pstart, _ = pieces[-1]
+            keep, start = _cut_points(ptoks, toks, pseg, seg)
+            pieces[-1] = (pseg, ptoks, pstart, max(pstart, keep))
+        pieces.append((seg, toks, start, len(toks)))
+    return [_Tok(t, seg, i, len(toks)) for seg, toks, a, b in pieces for i, t in enumerate(toks) if a <= i < b]
 
 
 def interpolate(merged: list[_Tok]) -> list[Word]:
@@ -140,7 +163,7 @@ def interpolate(merged: list[_Tok]) -> list[Word]:
     return words
 
 
-def utterances(words: list[Word], gap_ms: int = 700) -> list[Utterance]:
+def utterances(words: list[Word], gap_ms: int = 1200) -> list[Utterance]:
     """Group words by pauses and sentence punctuation; mark reference words."""
     groups: list[list[Word]] = []
     for w in words:

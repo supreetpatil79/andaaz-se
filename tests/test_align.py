@@ -138,3 +138,14 @@ def test_see_clip_is_clamped_to_media_bounds():
     [m], _ = align.ground([u], words, frames, 4_000)
     s, e = align.see_clip(m, 4_000)
     assert 0 <= s < e <= 2_500
+
+
+def test_one_pour_split_by_a_differently_described_frame_is_not_ambiguous():
+    frames = ([frame(53_500 + i * 250, ingredients=("fried pieces", "white powder"), action="pouring white powder")
+               for i in range(4)]
+              + [frame(54_500, ingredients=("fried pieces",), action="none")]
+              + [frame(54_750 + i * 250, ingredients=("fried pieces", "white powder"), action="pouring white powder")
+                 for i in range(2)])
+    words, u = say("तो मैं यहाँ पर थोड़ा सा और मैदा एड़ किया है", 54_000)
+    [m], _ = align.ground([u], words, frames, DUR)
+    assert m.status == "linked" and 53_500 <= m.event.interval_ms[0] <= 55_000  # either half of the one pour
