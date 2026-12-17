@@ -13,7 +13,7 @@ from . import compose2, ground2, instructions, lexicon, lexicon2
 from .schema import (Evidence, FoodName, FrameObs, Ingredient, Question, Step, Utterance, Verification,
                      VisualEvidence, Word)
 
-VERSION = "2.0.0"
+VERSION = "2.0.1"
 
 # verifier(evidence, instruction_en, candidate intervals) -> Verification
 Verifier = Callable[[Evidence, str, list[tuple[int, int]]], Verification]
@@ -43,7 +43,11 @@ def run(utts: list[Utterance], words: list[Word], frames: list[FrameObs], durati
         ver = verifier(ev, f"{step.action}. She said: {meaning}", [m.interval for m in res.moments])
         done += 1
         ev.verification = ver
-        if ver.choice is not None and res.moments[ver.choice].best.total >= ground2.SUGGEST_MIN:
+        # the second look may pick a moment, never a food: an ingredient claim still needs the food
+        # supported by the independent observations of the chosen moment
+        if ver.choice is not None and ver.choice < len(res.moments) \
+                and res.moments[ver.choice].best.total >= ground2.SUGGEST_MIN \
+                and ground2.food_supports(res.ins, res.moments[ver.choice].best):
             m = res.moments[ver.choice]
             c = ground2.to_candidate(m)
             ev.level = "verified"
@@ -54,9 +58,10 @@ def run(utts: list[Utterance], words: list[Word], frames: list[FrameObs], durati
             step.status = "linked"
             step.clips.see_ms = compose2._see(c.interval_ms, res.anchor, duration_ms)
             step.reason = f"Confirmed by a second look at {c.interval_ms[0] / 1000:.1f} s: {ver.reason}"
+        elif ver.choice is not None:
+            step.reason += f" A second look preferred moment {ver.choice + 1}, but the food there is not identified, so it stays a suggestion."
         else:
-            ev.level = "unresolved"
-            ev.candidates = []
+            ev.level = "unresolved"  # candidates are kept for the record; the UI shows them only for suggested steps
             step.status = "needs_confirmation"
             step.reason = f"A second look found none of the candidate moments convincing. {ver.reason}".strip()
     compose2.refresh_questions(steps, evidence, questions)

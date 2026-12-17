@@ -18,7 +18,7 @@ from . import bedrock
 from .schema import FrameObs
 from .vision import BATCH, extract, frame_id, sample_times  # noqa: F401 - re-exported for the pipeline
 
-PROMPT_VERSION = "v3-structured"
+PROMPT_VERSION = "v3.1-structured"
 
 SYSTEM = """You inspect ordered still images taken from a home cooking video.
 Return JSON only, no prose, matching exactly:
@@ -31,8 +31,10 @@ Rules:
   name a food, leave it out of this list and describe it in object instead. Never guess a dish.
 - object: the main thing being worked on, by category and appearance, whether or not you can name
   it (e.g. "pale yellow cylinders", "thick red sauce", "white liquid in a steel bowl").
-- action: what the hands or utensil are doing now (e.g. "cutting", "pouring", "stirring",
-  "sprinkling green leaves", "transferring to a plate", "none").
+- action: what the hands or utensil are doing now (e.g. "cutting", "stirring", "transferring to a
+  plate", "none"). When something is being added, poured or sprinkled, say what is moving, by name
+  only if you are sure, else by appearance (e.g. "pouring milk", "adding white powder from a spoon",
+  "sprinkling green leaves"). Foods already in the pan are not what is being added.
 - action_modifier: how, if visible (e.g. "diagonally", "in a thin stream", "finely"), else null.
 - utensil: the tool in use (knife, spoon, ladle, slotted spoon), else null.
 - container: where the food is (kadai, steel bowl, pot, plate, cutting board, strainer), else null.

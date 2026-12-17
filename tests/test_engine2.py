@@ -135,7 +135,7 @@ def test_present_unmentioned_food_is_not_a_contradiction():
 
 def test_unmentioned_addition_is_an_omission_question_not_a_conflict():
     frames = [fr(ms, "stirring", ingredients=("onion",)) for ms in range(0, 4000, 1000)]
-    frames += [fr(ms, "adding", ingredients=("cumin seeds",)) for ms in range(4000, 7000, 1000)]
+    frames += [fr(ms, "adding cumin seeds", ingredients=("onion",)) for ms in range(4000, 7000, 1000)]
     steps, ev, _, qs = run([(1000, "प्याज़ को भूनें")], frames)
     assert [c.kind for e in ev for c in e.conflicts] == ["omission"]
     assert any(q.kind == "omission" and q.subject == "cumin" for q in qs)
@@ -223,3 +223,38 @@ def test_event_status_classes():
     evs = events([fr(0, "adding milk", ("milk",)), fr(3000, "draining", ("pasta",)), fr(6000, "chopping", ("onion",)),
                   fr(9000, "none", ("rice",)), fr(12000, "unknown", ("rice",))])
     assert [compose2.event_status(e) for e in evs] == ["being_added", "being_removed", "being_transformed", "present", "unknown"]
+
+
+def test_food_in_the_pan_is_not_what_is_being_added():
+    # "add salt" while a spoon of white powder goes into a pan of potatoes: no contradiction, and the
+    # addition stays a candidate
+    frames = [fr(ms, "none", ingredients=("potato",)) for ms in range(0, 3000, 1000)]
+    frames += [fr(ms, "adding white powder from a spoon", ingredients=("potato",)) for ms in range(3000, 6000, 1000)]
+    _, ev, _, _ = run([(2500, "थोड़ा सा नमक डालें")], frames)
+    assert ev[0].conflicts == []
+    top = ev[0].visual or ev[0].candidates[0]
+    assert 3000 <= top.interval_ms[0] <= 5000
+
+
+def test_a_single_frame_misreading_is_not_a_contradiction():
+    frames = [fr(0, "none"), fr(1000, "pouring milk"), fr(1500, "pouring white liquid"), fr(2000, "pouring white liquid")]
+    _, ev, _, _ = run([(500, "थोड़ा पानी डालें")], frames)
+    assert ev[0].conflicts == []
+
+
+def test_conditional_clause_without_action_is_not_a_step():
+    with lexicon.using(lexicon2.base_names()):
+        w, u = say("अगर आपको लगता है कि फ्लोर कम है, अच्छे से कोटिंग नहीं आ रही है,", 0)
+        assert instructions.extract([u], w) == []
+
+
+def test_verifier_cannot_promote_an_ingredient_claim_without_food_evidence():
+    frames = [fr(ms, "adding something from a spoon") for ms in range(0, 2000, 1000)]
+    frames += [fr(ms, "none", obj="lid") for ms in range(2000, 5000, 1000)]
+    frames += [fr(ms, "adding something from a spoon") for ms in range(5000, 7000, 1000)]
+
+    def pick(ev, text, intervals):
+        return Verification(model="test", choice=0, frame_ids=["v000500"], reason="spoon tipping")
+
+    _, ev, _, _ = run([(3000, "इतना नमक डालें")], frames, verifier=pick)
+    assert ev[0].level != "verified"

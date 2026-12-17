@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from . import compose as v1
 from . import lexicon2
-from .ground2 import Event, Result, events, mentioned_foods, to_candidate
+from .ground2 import Event, Result, events, mentioned_foods, named_in, to_candidate
 from .instructions import Instruction
 from .schema import (Clips, Conflict, Evidence, FrameObs, Ingredient, Quantity, Question, Score,
                      SpeechEvidence, Step, Utterance, VisualEvidence, Word)
@@ -26,6 +26,7 @@ STATUS = {"verified": "linked", "suggested": "suggested", "unresolved": "needs_c
 ADDING, REMOVING = {"add", "pour", "garnish"}, {"strain", "transfer"}
 TRANSFORMING = {"cut", "stir", "fry", "roast", "boil", "grate"}
 CONFLICT_BEFORE_MS, CONFLICT_AFTER_MS = 6_000, 12_000
+MIN_NAMED = 2  # a contradicting food must be named in at least two frames, not one misreading
 
 
 def event_status(e: Event) -> str:
@@ -69,11 +70,11 @@ def contradictions(ins: Instruction, evs: list[Event], ref_shot: int, said: set[
         return []
     if ins.action in ADDING or ins.pointer == "amount":
         added = sorted({e.food for e in near if event_status(e) == "being_added" and e.certain and e.food
-                        and not lexicon2.compatible(e.food, ins.entity)})
+                        and not lexicon2.compatible(e.food, ins.entity) and named_in(e, e.food) >= MIN_NAMED})
         return [Conflict(kind="ingredient", speech=ins.entity, vision=", ".join(added))] if added else []
     if ins.pointer in ("state", "deictic") or ins.anchor_action:
         shown = sorted({e.food for e in near if e.certain and e.food and event_status(e) in ("present", "being_transformed")
-                        and not any(lexicon2.compatible(e.food, m) for m in said)})
+                        and not any(lexicon2.compatible(e.food, m) for m in said) and named_in(e, e.food) >= MIN_NAMED})
         return [Conflict(kind="ingredient", speech=ins.entity, vision=", ".join(shown))] if shown else []
     return []
 
@@ -82,6 +83,7 @@ def omissions(evs: list[Event], said: set[str]) -> list[tuple[Event, str]]:
     out, seen = [], set()
     for e in evs:
         if event_status(e) == "being_added" and e.certain and e.food and e.food not in seen \
+                and named_in(e, e.food) >= MIN_NAMED \
                 and not any(lexicon2.compatible(e.food, m) for m in said):
             seen.add(e.food)
             out.append((e, e.food))

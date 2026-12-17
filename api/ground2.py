@@ -56,11 +56,16 @@ class Event:
     best_frame_id: str
 
 
+ADDING = ("add", "pour", "garnish")
+
+
 def _frame_food(f: FrameObs, kind: str | None) -> tuple[str | None, bool]:
-    labels = []
-    if kind in ("add", "pour", "garnish"):
-        labels.append(f.action)            # "pouring milk": the thing moving
-    labels += list(f.ingredients)
+    if kind in ADDING:
+        # what is being added is what the action names ("pouring milk"), never what is already in
+        # the pan; an addition whose action names nothing has an unknown food
+        name = lexicon2.food_of_label(_moving(f.action))
+        return name, name is not None and lexicon2.certain_label(_moving(f.action)) is not None
+    labels = list(f.ingredients)
     if f.object:
         labels.append(f.object)
     for lab in labels:
@@ -72,6 +77,26 @@ def _frame_food(f: FrameObs, kind: str | None) -> tuple[str | None, bool]:
         if name is not None:
             return name, False
     return None, False
+
+
+_VERB_WORDS = ("pouring", "adding", "sprinkling", "dropping", "putting", "tipping", "spooning", "sliding",
+               "placing", "tossing in", "garnishing with", "from a spoon", "from a bowl", "into the pan", "in")
+
+
+def _moving(action: str | None) -> str:
+    t = f" {(action or '').lower()} "
+    for w in _VERB_WORDS:
+        t = t.replace(f" {w} ", " ")
+    return t.strip()
+
+
+def named_in(ev: "Event", food: str) -> int:
+    """How many of the event's frames name this food outright (in the action for additions)."""
+    n = 0
+    for f in ev.frames:
+        labels = [_moving(f.action)] if ev.action in ADDING else list(f.ingredients)
+        n += any(lexicon2.certain_label(lab) == food for lab in labels)
+    return n
 
 
 def events(frames: list[FrameObs]) -> list[Event]:
@@ -168,8 +193,7 @@ def score(ins: Instruction, ev: Event, ref_shot: int, prev_start: int | None, st
     pen = 0.0
     if ins.entity is None:
         ch["ingredient"] = _ch("ingredient", None, "no food named")
-    elif any(lexicon2.compatible(ins.entity, x) for x in ev.foods) and ins.entity in ev.foods | {
-            x for x in ev.foods if lexicon2.compatible(ins.entity, x)}:
+    elif not (ins.action in ADDING and ev.action in ADDING) and any(lexicon2.compatible(ins.entity, x) for x in ev.foods):
         exact = ins.entity in ev.foods
         ch["ingredient"] = _ch("ingredient", 1.0 if exact else 0.85, f"{ins.entity if exact else 'similar food'} named on screen")
     elif ev.food is None or ev.food.startswith("other:"):
@@ -314,11 +338,16 @@ def _decide(ins: Instruction, ms: list[Moment]) -> str:
     top = ms[0].best
     margin = top.total - (ms[1].best.total if len(ms) > 1 else 0.0)
     content_ok = _content(top) >= CONTENT_MIN
-    # an ingredient claim needs the food named on screen, not read from how it looks
-    food_ok = ins.claim != "ingredient" or (top.channels["ingredient"].value or 0.0) >= 0.85
+    # an ingredient claim needs positive evidence of the food: named, or a look consistent with it
+    # ("white powder" for flour). An unidentified food is never enough.
+    food_ok = food_supports(ins, top)
     if top.total >= VERIFY_MIN and margin >= MARGIN_MIN and content_ok and food_ok:
         return "verified"
     return "suggested"
+
+
+def food_supports(ins: Instruction, sc: Scored) -> bool:
+    return ins.claim != "ingredient" or (sc.channels["ingredient"].value or 0.0) >= 0.7
 
 
 def ground(instructions: list[Instruction], frames: list[FrameObs]) -> list[Result]:

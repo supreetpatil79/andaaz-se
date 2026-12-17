@@ -19,6 +19,7 @@ NEXT_ACTION_GAP_MS = 3_000   # "ready." + "now add X": the next sentence may car
 NEXT_WORDS = {norm(w) for w in ("अब", "फिर", "तब", "ab", "phir", "tab", "now", "then")}
 OBJECT_MARKERS = {norm(w) for w in ("को", "ko")}
 PARTICIPLE = {norm(w) for w in ("हुए", "हुआ", "हुई", "hue", "huye", "hua", "hui")}
+CONDITIONAL = {norm(w) for w in ("अगर", "यदि", "agar", "if")}
 PLACE_MARKERS = {norm(w) for w in ("में", "मे", "पर", "पे", "mein", "me", "par", "pe")}
 
 
@@ -116,7 +117,8 @@ def extract(utts: list[Utterance], words: list[Word]) -> list[Instruction]:
                 ref_i = acts[0][0] if acts else 0  # the alternative has no timings: point from the primary words
             mods = sorted(set(mods) | set(alt_f["mods"]))
             states |= alt_f["states"]
-        if not acts and pointer is None and not states:
+        conditional = any(n in CONDITIONAL for n in f["norms"][:4])
+        if not acts and pointer is None and (not states or conditional):  # "if it isn't coating well..." is not a step
             recent += [(u.start_ms, e.name) for e in f["ents"]]
             continue
 

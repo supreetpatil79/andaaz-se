@@ -68,7 +68,7 @@ export function WhyStep({ jobId, step, evidence }: { jobId: string; step: Step; 
         </div>
       ) : null}
 
-      {!seen && evidence.candidates?.length ? (
+      {!seen && evidence.level === 'suggested' && evidence.candidates?.length ? (
         <div className="cands">
           <p className="fine">Possible moments, best first. These are suggestions, not links.</p>
           <div className="cand-row">
