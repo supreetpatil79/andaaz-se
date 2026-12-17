@@ -10,12 +10,30 @@ const SOURCE: Record<string, string> = {
 
 const STATUS: Record<string, string> = {
   linked: 'Linked to a visible moment',
+  suggested: 'Likely moments found; the family picks one',
   speech_only: 'Said, but not clearly seen',
   needs_confirmation: 'Needs the family to confirm',
   conflict: 'Her words and the video disagree',
 }
 
 const frameMs = (id: string) => Number(id.slice(1))
+
+const LEVEL: Record<string, string> = {
+  verified: 'Verified',
+  suggested: 'Suggested',
+  unresolved: 'Unresolved',
+}
+
+const CHANNEL: Record<string, string> = {
+  action: 'Action matches',
+  ingredient: 'Food matches',
+  state: 'Look matches',
+  temporal: 'Close in time',
+  sequence: 'Right order',
+  place: 'Right pan or bowl',
+  continuity: 'Same scene',
+  visibility: 'Clearly visible',
+}
 
 /** Everything behind one step, with the naive same-time frame next to the one we chose. */
 export function WhyStep({ jobId, step, evidence }: { jobId: string; step: Step; evidence: Evidence }) {
@@ -50,7 +68,24 @@ export function WhyStep({ jobId, step, evidence }: { jobId: string; step: Step; 
         </div>
       ) : null}
 
+      {!seen && evidence.candidates?.length ? (
+        <div className="cands">
+          <p className="fine">Possible moments, best first. These are suggestions, not links.</p>
+          <div className="cand-row">
+            {evidence.candidates.map((c, k) => (
+              <figure key={c.best_frame_id}>
+                <img src={api.frame(jobId, c.best_frame_id)} alt={`Candidate ${k + 1}, ${fmt(c.interval_ms[0])}`} />
+                <figcaption>{k + 1} · {secs(c.interval_ms[0])} · {c.total.toFixed(2)}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <dl>
+        {evidence.level ? <><dt>Level</dt><dd><span className={`level ${evidence.level}`}>{LEVEL[evidence.level]}</span>
+          {evidence.level_before_verify && evidence.level_before_verify !== evidence.level ? <span className="fine"> · was {LEVEL[evidence.level_before_verify].toLowerCase()} before a second look</span> : null}</dd></> : null}
+        {evidence.verification ? <><dt>Second look</dt><dd>{evidence.verification.choice === null ? 'No candidate convincing' : `Chose moment ${evidence.verification.choice + 1}`}{evidence.verification.reason ? ` — ${evidence.verification.reason}` : ''}</dd></> : null}
         <dt>Status</dt><dd>{evidence.confirmation.status !== 'none' ? `Family confirmed${evidence.confirmation.value ? `: ${evidence.confirmation.value}` : ''}` : STATUS[step.status]}</dd>
         {said ? <><dt>She said it</dt><dd>{secs(said.interval_ms[0])} – {secs(said.interval_ms[1])}</dd></> : null}
         {said?.ref_word && said.ref_ms ? <><dt>Pointing word</dt><dd><span lang="hi">“{said.ref_word.replace(/[.,।]/g, '')}”</span> at {(said.ref_ms[0] / 1000).toFixed(1)} s</dd></> : null}
@@ -64,7 +99,28 @@ export function WhyStep({ jobId, step, evidence }: { jobId: string; step: Step; 
           <Fragment key={i}><dt>Conflict</dt><dd>She seemed to say <strong>{c.speech}</strong>; the video shows <strong>{c.vision}</strong>.</dd></Fragment>
         ))}
       </dl>
-      {evidence.score ? (
+      {evidence.candidates?.length ? (
+        <details className="score">
+          <summary>How the match was scored</summary>
+          <table className="channels">
+            <tbody>
+              {evidence.candidates[0].channels.map((c) => (
+                <tr key={c.name} className={c.value === null ? 'missing' : ''}>
+                  <th>{CHANNEL[c.name] ?? c.name}</th>
+                  <td>{c.value === null ? 'no evidence' : c.value.toFixed(2)}{c.penalty ? ` · −${c.penalty.toFixed(2)}` : ''}</td>
+                  <td className="fine">{c.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="fine">
+            Score {evidence.candidates[0].total.toFixed(2)}: the weighted average of the signals we have
+            ({evidence.candidates[0].support.toFixed(2)}), scaled by how many we have ({Math.round(evidence.candidates[0].coverage * 100)}%),
+            minus penalties for clear contradictions. Missing evidence is never counted against a moment.
+            We verify only at 0.70 or more, with a clear lead and a matching action, food or look. These are rule-based scores, not probabilities.
+          </p>
+        </details>
+      ) : evidence.score ? (
         <details className="score">
           <summary>How the match was scored</summary>
           <p className="fine">

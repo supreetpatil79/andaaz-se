@@ -142,7 +142,7 @@ def answer(job_id: str, body: AnswerIn):
     value = (body.value or "").strip()[:200] or None
     if q["kind"] == "quantity" and value is None:
         raise HTTPException(422, "Please write the amount.")
-    if q["kind"] == "choose" and body.status == "confirmed" and value not in (q.get("options") or []):
+    if q["kind"] == "choose" and value != "none" and value not in (q.get("options") or []):
         raise HTTPException(422, "Pick one of the offered moments.")
     with store.db() as c:
         c.execute("insert or replace into answers values (?,?,?,?,?)",
