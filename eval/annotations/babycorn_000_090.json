@@ -1,0 +1,68 @@
+{
+  "clip": "babycorn_000_090.mp4",
+  "media_sha256": "35c8627d7a048983fd9660c1d7a0b226bfa0a99712a2b3a735ad06ca10fc2be2",
+  "split": "heldout",
+  "labeller": "Claude (coding assistant), from 1 fps contact sheets and the 30 s narration windows; written after the engine was frozen at tag engine-frozen-0.5.4 and before running the pipeline on this clip",
+  "source": "eval/external/SOURCES.md",
+  "independence": "Held-out segment, not an independent clip: same cook, recording and dish as the tuning segments (90-180 s, 240-330 s). No engine change used these frames; the narration transcript of the whole video was read earlier.",
+  "cues": [
+    {
+      "id": "ye-babycorn",
+      "kind": "state",
+      "speech_ms": [
+        31000,
+        36000
+      ],
+      "answerable": true,
+      "valid_ms": [
+        27000,
+        43000
+      ],
+      "reference_ms": 33000,
+      "note": "'to ye jo baby corn hai na, isko main diagonally cut': the whole baby corn on the board, being cut"
+    },
+    {
+      "id": "aise-diagonal",
+      "kind": "state",
+      "speech_ms": [
+        40000,
+        46000
+      ],
+      "answerable": true,
+      "valid_ms": [
+        30000,
+        43000
+      ],
+      "reference_ms": 38000,
+      "note": "'ise aise diagonally cut karein': the diagonal cut shown with the knife"
+    },
+    {
+      "id": "ye-babycorn-boil",
+      "kind": "state",
+      "speech_ms": [
+        60000,
+        64000
+      ],
+      "answerable": true,
+      "valid_ms": [
+        63000,
+        76000
+      ],
+      "reference_ms": 66000,
+      "note": "'ye babycorn ko ... paani mein boil karenge': the cut corn going into and boiling in the water"
+    }
+  ],
+  "ingredients": [
+    "baby corn",
+    "water",
+    "salt"
+  ],
+  "contradictions": [],
+  "quantities": [
+    {
+      "ingredient": "baby corn",
+      "said": "200 ग्राम",
+      "weighed_g": null
+    }
+  ]
+}

@@ -29,3 +29,13 @@ CC BY 3.0 claim had not yet been confirmed by a Commons reviewer. Neither excerp
 
 No independent, openly licensed Hindi home-cooking video was found on Wikimedia Commons
 (searched recipe terms, Category:Videos of cooking recipes, and the uploader's 9,000 files).
+
+## Second held-out set: babycorn_000_090.mp4 and babycorn_330_406.mp4
+
+Same source file, cut after the engine was frozen at `engine-frozen-0.5.4`:
+
+    ffmpeg -ss 0 -t 90 -i babycorn.webm -vf scale=-2:720 -c:v libx264 -preset veryfast -crf 26 -c:a aac -b:a 96k babycorn_000_090.mp4
+    ffmpeg -ss 330 -t 76 -i babycorn.webm -vf scale=-2:720 -c:v libx264 -preset veryfast -crf 26 -c:a aac -b:a 96k babycorn_330_406.mp4
+
+These are the last unused parts of this recording. The 240–330 s segment was held out once and
+then used for development; it is now a tuning segment.
