@@ -2,7 +2,7 @@
   "clip": "babycorn_000_090.mp4",
   "media_sha256": "35c8627d7a048983fd9660c1d7a0b226bfa0a99712a2b3a735ad06ca10fc2be2",
   "split": "heldout",
-  "labeller": "Claude (coding assistant), from 1 fps contact sheets and the 30 s narration windows; written after the engine was frozen at tag engine-frozen-0.5.4 and before running the pipeline on this clip",
+  "labeller": "AI coding assistant, from 1 fps contact sheets and the 30 s narration windows; written after the engine was frozen at tag engine-frozen-0.5.4 and before running the pipeline on this clip",
   "source": "eval/external/SOURCES.md",
   "independence": "Held-out segment, not an independent clip: same cook, recording and dish as the tuning segments (90-180 s, 240-330 s). No engine change used these frames; the narration transcript of the whole video was read earlier.",
   "cues": [

@@ -2,7 +2,7 @@
   "clip": "babycorn_090_180.mp4",
   "media_sha256": "2cbe81555bba9df300075c6c5b0d4167155fe05696ff32868dbb31de7402b41a",
   "split": "tuning",
-  "labeller": "Claude (coding assistant), from 1 fps contact sheets; speech spans approximate (from 30 s transcript windows), before running the pipeline on this clip",
+  "labeller": "AI coding assistant, from 1 fps contact sheets; speech spans approximate (from 30 s transcript windows), before running the pipeline on this clip",
   "source": "eval/external/SOURCES.md",
   "cues": [
     {
