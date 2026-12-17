@@ -54,9 +54,13 @@ python -m eval.fixtures                        # constructed cases → eval/fixt
 
 ## Status
 
-**No family footage yet; no held-out results.** One openly licensed real clip has been
-processed and scored as a *tuning* clip (below). It was used to find and fix bugs, so its numbers
-are in-sample and are not evidence of generalisation.
+**No family footage yet.** One openly licensed real recording has been used:
+- **Tuning segment** (90–180 s): used to find and fix bugs, so its numbers are in-sample.
+- **Held-out segment** (240–330 s): run once on the frozen engine (`engine-frozen-0.4.0`).
+  It shares the cook and dish with the tuning segment, so it is not an independent clip.
+
+**On held-out, our method localised 0/3 cues** (it abstained on all three). Nearest timestamp
+got 1/3 and made 2 confident wrong links. Details are below.
 
 ## Real footage: licensed development clip (tuning, in-sample)
 
@@ -109,6 +113,44 @@ Cost and latency on a cold run of the 90 s clip (pipeline 0.3.0):
 - $0.133 estimated.
 - The first run (0.2.0) took 270 s and cost $0.136.
 - Re-runs reuse cached calls: 32 s, $0.00.
+
+## Real footage: held-out segment (frozen engine, one run)
+
+Clip: 240–330 s of the same recording (ginger and garlic, capsicum and onion, five sauces, cornflour slurry).
+- Labels were committed in `5b82c00`, after the engine was frozen and before the run.
+- Commons has no independent, openly licensed Hindi home-cooking video, so this is the best
+  held-out data available. It tests unseen frames and vocabulary, not a new cook or kitchen.
+
+| Metric | A. Transcript only | B. Nearest timestamp | C. Ours |
+|---|---|---|---|
+| Right moment (answerable cues) | 0/3 | 1/3 | 0/3 |
+| Wrong confident links | 0 | 2 | 0 |
+| Abstained | 3/3 | 0/3 | 3/3 |
+| Ingredient recall | 6/11 | 6/11 | 3/11 |
+| Contradiction precision | n/a | n/a | 0/1 (one false alarm) |
+| Latency, live calls, cost | | | 168.8 s, 60 calls, $0.134 |
+
+Why ours failed (diagnosed after the run; not fixed against this segment):
+1. **Closed vocabulary.** "Sauce", capsicum, vinegar and the sauces are not in the lexicon, and
+   vision described foods ("brown mixture", "pale yellow pieces") rather than naming them. With
+   no shared food name, the engine cannot link. The "yah sauce ka mixture taiyar hai" cue is
+   exactly the hero pattern (state before a pour) and was lost this way.
+2. **"ये/यह" not treated as pointing at a state**, and "रोस्ट" (roast) not a known verb, so
+   "ye adrak aur lahsun" produced no cue.
+3. **Contradiction from absence.** Water was not seen near "थोड़े से पानी" while onions
+   were, so a "said water, saw onion" contradiction was raised. A contradiction should need a
+   positive sighting of a different food being added, not just a missing one.
+4. **"टमाटो सॉस" read as tomato**, and red sauce read as chilli powder: a second false
+   contradiction candidate.
+
+What held: the engine failed safe (no wrong confident links). On unfamiliar food it is no more
+useful than abstaining, and the recall gap matters for a product meant for any family's recipe.
+
+Next step (needs a new held-out clip once done): open-vocabulary food matching (normalise the
+food names from speech and vision through one model call into shared names), pointing at a state
+with ye/yah, and contradictions only on positive evidence. The remaining unused segments of
+this recording (0–90 s, 330–406 s) are the last held-out material from this source; real family
+footage remains the decisive test.
 
 ## Controlled fixtures (constructed, not real footage)
 

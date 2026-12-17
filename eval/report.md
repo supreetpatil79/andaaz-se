@@ -35,9 +35,44 @@ Per cue:
 - C babycorn_090_180.mp4#thoda-namak: correct (4000 ms)
 - C babycorn_090_180.mp4#thoda-maida: correct (54905 ms)
 
-## heldout
+## Held-out: 1 clip(s), 3 cue(s)
 
-No clips in this split.
+| Metric | A. Transcript only | B. Nearest timestamp | C. Temporal grounding (ours) |
+|---|---|---|---|
+| Temporal localisation accuracy (answerable cues) | 0/3 (0%) | 1/3 (33%) | 0/3 (0%) |
+| Mean absolute timestamp error (proposals on answerable cues) | n/a (n=0) | 3.19 s (n=3) | n/a (n=0) |
+| Visual cue retrieval accuracy (aisi / itna cues) | 0/3 (0%) | 1/3 (33%) | 0/3 (0%) |
+| Wrong confident links (answerable) | 0 | 2 | 0 |
+| Confident links on unanswerable cues | 0/0 (n/a) | 0/0 (n/a) | 0/0 (n/a) |
+| Abstention rate (all cues) | 3/3 (100%) | 0/3 (0%) | 3/3 (100%) |
+| Coverage: cues given a frame | 0/3 (0%) | 3/3 (100%) | 0/3 (0%) |
+| Ingredient extraction | P 6/8 (75%) · R 6/11 (55%) | P 6/8 (75%) · R 6/11 (55%) | P 3/4 (75%) · R 3/11 (27%) |
+| Contradiction detection | not detected by this method | not detected by this method | P 0/1 (0%) · R 0/0 (n/a) |
+| Unsupported numeric amounts | 0/0 (n/a) | 0/0 (n/a) | 0/2 (0%) |
+
+| Clip | Ingredient | Said | Weighed (g) | Recipe | Source | Error (g) |
+|---|---|---|---|---|---|---|
+| babycorn_240_330.mp4 | capsicum | हाफ कप | — | unknown | unknown | n/a |
+| babycorn_240_330.mp4 | onion | हाफ कप | — | आधा कप | spoken | n/a |
+| babycorn_240_330.mp4 | vinegar | हाफ टीस्पून | — | unknown | unknown | n/a |
+| babycorn_240_330.mp4 | chilli sauce | वन टेबलस्पून | — | unknown | unknown | n/a |
+| babycorn_240_330.mp4 | soy sauce | वन एंड हाफ टेबलस्पून | — | unknown | unknown | n/a |
+| babycorn_240_330.mp4 | tomato sauce | टू टेबलस्पून | — | unknown | unknown | n/a |
+| babycorn_240_330.mp4 | black pepper | हाफ टीस्पून | — | unknown | unknown | n/a |
+| babycorn_240_330.mp4 | cornflour | एक टेबल स्पून | — | unknown | unknown | n/a |
+
+| Clip | End-to-end latency | Live model calls | Estimated AWS cost |
+|---|---|---|---|
+| babycorn_240_330.mp4 | 168.8 s | 60 | $0.1343 |
+
+Per cue:
+
+- B babycorn_240_330.mp4#ye-adrak-lahsun: correct (3000 ms)
+- B babycorn_240_330.mp4#yah-sauce-mixture: wrong (70178 ms; valid 60000–69000)
+- B babycorn_240_330.mp4#thode-paani: wrong (82617 ms; valid 86000–90000)
+- C babycorn_240_330.mp4#ye-adrak-lahsun: abstained
+- C babycorn_240_330.mp4#yah-sauce-mixture: abstained
+- C babycorn_240_330.mp4#thode-paani: abstained
 
 Counts on a handful of cues are not accuracy estimates. Weights in `api/align.py` were fixed
 before held-out clips were scored. Latency and cost include only stages run in that job
