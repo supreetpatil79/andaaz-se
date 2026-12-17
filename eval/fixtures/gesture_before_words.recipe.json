@@ -109,13 +109,14 @@
    "id": "q00",
    "evidence_id": "ev00",
    "kind": "quantity",
-   "text_en": "How much ghee is \"पहले थोड़ा सा घी डालो\"? A spoon, a katori, or grams?",
-   "text_hi": "\"पहले थोड़ा सा घी डालो\" — कितना? चम्मच, कटोरी या ग्राम में बताइए।",
+   "text_en": "How much ghee is \"थोड़ा\"? A spoon, a katori, or grams?",
+   "text_hi": "\"थोड़ा\" यानी कितना? चम्मच, कटोरी या ग्राम में बताइए।",
    "frame_id": "f009000",
    "clip_ms": [
     9000,
     10500
-   ]
+   ],
+   "subject": null
   }
  ],
  "utterances": [

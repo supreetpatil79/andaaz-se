@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from './api'
 import { StepPlayer } from './StepPlayer'
 import { WhyStep } from './WhyStep'
-import type { Evidence, Job, Question, Recipe } from './types'
+import type { Answer, Evidence, Job, Question, Recipe } from './types'
 
 const MILESTONES = [
   { stage: 'probe', en: 'Checking the video', hi: 'वीडियो देख रहे हैं' },
@@ -11,22 +11,44 @@ const MILESTONES = [
   { stage: 'align', en: 'Linking the steps', hi: 'बात और पल जोड़ रहे हैं' },
 ]
 
+const JOB_ID = /^[a-f0-9]{32}$/
+
+function Missing({ onBack }: { onBack: () => void }) {
+  return (
+    <main className="process">
+      <h2>We couldn't find that recipe</h2>
+      <p className="lede">The link may be wrong, or the video was deleted.</p>
+      <button className="primary" onClick={onBack}>Choose a video</button>
+    </main>
+  )
+}
+
 const ING_HI: Record<string, string> = { carrot: 'गाजर', milk: 'दूध', ghee: 'घी', sugar: 'चीनी', cardamom: 'इलायची', nuts: 'मेवे', khoya: 'खोया' }
 
 export default function App() {
-  const [jobId, setJobId] = useState<string | null>(() => new URLSearchParams(location.search).get('job'))
+  const fromUrl = () => new URLSearchParams(location.search).get('job')
+  const [jobId, setJobIdState] = useState<string | null>(fromUrl)
   const [job, setJob] = useState<Job | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
+  // Each job is its own history entry, so browser Back returns to it.
+  const setJobId = (id: string | null) => {
     const url = new URL(location.href)
-    if (jobId) url.searchParams.set('job', jobId)
+    if (id) url.searchParams.set('job', id)
     else url.searchParams.delete('job')
-    history.replaceState(null, '', url)
-  }, [jobId])
+    if (url.href !== location.href) history.pushState(null, '', url)
+    setJob(null)
+    setError(null)
+    setJobIdState(id)
+  }
+  useEffect(() => {
+    const onPop = () => { setJob(null); setError(null); setJobIdState(fromUrl()) }
+    addEventListener('popstate', onPop)
+    return () => removeEventListener('popstate', onPop)
+  }, [])
 
   useEffect(() => {
-    if (!jobId) return
+    if (!jobId || !JOB_ID.test(jobId)) return
     const ctl = new AbortController()
     let timer = 0
     const poll = async () => {
@@ -42,10 +64,11 @@ export default function App() {
     return () => { ctl.abort(); clearTimeout(timer) }
   }, [jobId, job?.state === 'queued'])
 
-  const reset = () => { setJobId(null); setJob(null); setError(null) }
+  const reset = () => setJobId(null)
 
+  if (jobId && (!JOB_ID.test(jobId) || error === 'No such job.')) return <Missing onBack={reset} />
   if (!jobId) return <Choose onJob={setJobId} error={error} setError={setError} />
-  if (job?.state === 'done' && job.recipe) return <CookAlong recipe={job.recipe} onBack={reset} onChange={() => api.job(jobId).then(setJob)} />
+  if (job?.state === 'done' && job.recipe) return <CookAlong recipe={job.recipe} answers={job.answers ?? {}} onBack={reset} onChange={() => api.job(jobId).then(setJob)} />
   return <Process job={job} error={error} onBack={reset} onRetry={() => api.retry(jobId).then(() => setJob((j) => j && { ...j, state: 'queued', error: null }))} />
 }
 
@@ -108,24 +131,27 @@ function Process({ job, error, onBack, onRetry }: { job: Job | null; error: stri
   )
 }
 
-function CookAlong({ recipe, onBack, onChange }: { recipe: Recipe; onBack: () => void; onChange: () => void }) {
+function CookAlong({ recipe, answers, onBack, onChange }: { recipe: Recipe; answers: Record<string, Answer>; onBack: () => void; onChange: () => void }) {
   const [i, setI] = useState(0)
   const [tab, setTab] = useState<'steps' | 'dadi'>('steps')
   const ev = useMemo(() => Object.fromEntries(recipe.evidence.map((e) => [e.id, e])), [recipe])
   const step = recipe.steps[i]
   const evidence = step ? ev[step.evidence_id] : null
   const ingredient = step?.subject ?? null
-  const open = recipe.questions.filter((q) => ev[q.evidence_id]?.confirmation.status === 'none')
+  const open = recipe.questions.filter((q) => !answers[q.id])
+  const stepQuestions = step ? open.filter((q) => q.evidence_id === step.evidence_id && !q.subject) : []
+  const last = i === recipe.steps.length - 1
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).tagName === 'INPUT') return
+      const t = e.target as HTMLElement
+      if (tab !== 'steps' || ['INPUT', 'TEXTAREA', 'VIDEO'].includes(t.tagName) || t.closest('[role=tablist]')) return
       if (e.key === 'ArrowRight') setI((n) => Math.min(recipe.steps.length - 1, n + 1))
       if (e.key === 'ArrowLeft') setI((n) => Math.max(0, n - 1))
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [recipe.steps.length])
+  }, [recipe.steps.length, tab])
 
   return (
     <main className="cook">
@@ -148,10 +174,13 @@ function CookAlong({ recipe, onBack, onChange }: { recipe: Recipe; onBack: () =>
             {evidence.speech ? <blockquote lang="hi">“{evidence.speech.quote}”</blockquote> : null}
             <StepPlayer jobId={recipe.job_id} step={step} evidence={evidence} ingredient={ingredient} />
             <Status evidence={evidence} status={step.status} reason={step.reason} />
+            {stepQuestions.length ? <button className="link ask-link" onClick={() => setTab('dadi')}>Answer this in Puchho Dadi Se →</button> : null}
             <WhyStep jobId={recipe.job_id} step={step} evidence={evidence} />
             <div className="pager">
               <button disabled={i === 0} onClick={() => setI(i - 1)}>Back</button>
-              <button className="primary" disabled={i === recipe.steps.length - 1} onClick={() => setI(i + 1)}>Next step</button>
+              {last
+                ? <button className="primary" onClick={() => setTab('dadi')}>{open.length ? `Done · ${open.length} question${open.length > 1 ? 's' : ''} for the family` : 'Done · recipe complete'}</button>
+                : <button className="primary" onClick={() => setI(i + 1)}>Next step</button>}
             </div>
           </section>
         ) : null}
@@ -161,8 +190,8 @@ function CookAlong({ recipe, onBack, onChange }: { recipe: Recipe; onBack: () =>
           <section className="dadi">
             <h2>Questions for the family</h2>
             <p className="lede">Ask the cook. Her answer updates the recipe; the original video and words stay as they were.</p>
-            {recipe.questions.length === 0 ? <p className="card">Nothing to ask. Every step was clear.</p> : null}
-            {recipe.questions.map((q) => <Ask key={q.id} q={q} jobId={recipe.job_id} evidence={ev[q.evidence_id]} onDone={onChange} />)}
+            {recipe.questions.length === 0 ? <p className="card">Nothing to ask. Every step and amount is settled.</p> : null}
+            {recipe.questions.map((q) => <Ask key={q.id} q={q} jobId={recipe.job_id} answer={answers[q.id]} onDone={onChange} />)}
           </section>
         ) : null}
 
@@ -192,32 +221,39 @@ function Status({ evidence, status, reason }: { evidence: Evidence; status: stri
   if (status === 'linked') return null
   const text = status === 'conflict'
     ? `Her words and the video disagree: she seemed to say ${evidence.conflicts[0]?.speech}, but we see ${evidence.conflicts[0]?.vision}.`
-    : status === 'speech_only' ? 'Said, but not clearly seen.' : reason
-  return <p className={`status ${status}`}>{text} Ask the cook to confirm.</p>
+    : status === 'speech_only' ? 'We heard this, but couldn\'t see it.' : reason
+  return <p className={`status ${status}`}>{text}</p>
 }
 
-function Ask({ q, jobId, evidence, onDone }: { q: Question; jobId: string; evidence: Evidence; onDone: () => void }) {
+function Ask({ q, jobId, answer, onDone }: { q: Question; jobId: string; answer?: Answer; onDone: () => void }) {
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
-  const done = evidence.confirmation.status !== 'none'
+  const [err, setErr] = useState<string | null>(null)
+  const max = 200
   const send = async (status: 'family_confirmed' | 'family_corrected') => {
     setBusy(true)
-    try { await api.confirm(jobId, q.evidence_id, status, value || undefined); onDone() } finally { setBusy(false) }
+    setErr(null)
+    try { await api.answer(jobId, q.id, status, value.trim() || undefined); onDone() }
+    catch (e) { setErr((e as Error).message) }
+    finally { setBusy(false) }
   }
   return (
-    <article className={`ask ${done ? 'answered' : ''}`}>
-      {q.frame_id ? <img src={api.frame(jobId, q.frame_id)} alt="The moment in question" /> : <div className="noframe">No clear frame</div>}
+    <article className={`ask ${answer ? 'answered' : ''}`}>
+      {q.frame_id ? <img src={api.frame(jobId, q.frame_id)} alt="The moment in question" /> : <div className="noframe">Not visible in the video</div>}
       <div>
         <p className="q" lang="hi">{q.text_hi}</p>
         <p className="q-en">{q.text_en}</p>
-        {done ? <p className="status ok">Family confirmed{evidence.confirmation.value ? `: ${evidence.confirmation.value}` : ''}</p> : (
+        {answer ? <p className="status ok">Family {answer.status === 'family_confirmed' ? 'confirmed' : 'answered'}{answer.value ? `: ${answer.value}` : ''}</p> : (
           <>
             {q.kind === 'cue' && q.frame_id ? <button className="chip" disabled={busy} onClick={() => send('family_confirmed')}>Yes, this moment</button> : null}
             <label className="answer">
-              <span>{q.kind === 'quantity' ? 'Her amount (e.g. 2 chammach)' : 'Her answer'}</span>
-              <input value={value} maxLength={120} onChange={(e) => setValue(e.target.value)} />
+              <span>{q.kind === 'quantity' ? 'Her amount' : 'Her answer'}</span>
+              <input value={value} maxLength={max} onChange={(e) => setValue(e.target.value)}
+                placeholder={q.kind === 'quantity' ? 'e.g. 2 chammach, 1 katori, 500 g' : 'e.g. darker, and the ghee separates'} />
+              <span className="fine">{value.length}/{max}</span>
             </label>
             <button className="primary" disabled={busy || !value.trim()} onClick={() => send('family_corrected')}>Save her answer</button>
+            {err ? <p className="error" role="alert">{err}</p> : null}
           </>
         )}
       </div>

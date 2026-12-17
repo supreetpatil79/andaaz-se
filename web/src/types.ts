@@ -15,7 +15,8 @@ export type Evidence = {
   reason: string
 }
 export type Step = { index: number; action: string; subject: string | null; evidence_id: string; status: 'linked' | 'speech_only' | 'needs_confirmation' | 'conflict'; reason: string; clips: { see_ms: Interval | null; hear_ms: Interval | null } }
-export type Question = { id: string; evidence_id: string; kind: 'cue' | 'quantity' | 'conflict'; text_en: string; text_hi: string; frame_id: string | null; clip_ms: Interval | null }
+export type Question = { id: string; evidence_id: string; subject: string | null; kind: 'cue' | 'quantity' | 'conflict'; text_en: string; text_hi: string; frame_id: string | null; clip_ms: Interval | null }
 export type Ingredient = { name: string; quantity: Quantity; evidence_ids: string[] }
 export type Recipe = { job_id: string; title: string | null; duration_ms: number; steps: Step[]; evidence: Evidence[]; ingredients: Ingredient[]; questions: Question[]; provenance: { est_cost_usd: number; calls: unknown[]; models: Record<string, string>; latency_ms: number; stages: { name: string; ms: number; cached: boolean }[] }; notes: string[] }
-export type Job = { id: string; state: 'queued' | 'running' | 'done' | 'failed' | 'interrupted'; stage: string | null; milestone: string | null; error: string | null; recipe?: Recipe }
+export type Answer = { status: 'family_confirmed' | 'family_corrected'; value: string | null; at: string }
+export type Job = { answers?: Record<string, Answer>; id: string; state: 'queued' | 'running' | 'done' | 'failed' | 'interrupted'; stage: string | null; milestone: string | null; error: string | null; recipe?: Recipe }

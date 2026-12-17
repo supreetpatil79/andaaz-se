@@ -19,15 +19,17 @@ export const api = {
   },
   job: (id: string, signal?: AbortSignal) => fetch(`${BASE}/jobs/${id}`, { signal }).then(ok<Job>),
   retry: (id: string) => fetch(`${BASE}/jobs/${id}/retry`, { method: 'POST' }).then(ok<Job>),
-  confirm: (id: string, evidence_id: string, status: 'family_confirmed' | 'family_corrected', value?: string) =>
-    fetch(`${BASE}/jobs/${id}/confirmations`, {
+  answer: (id: string, question_id: string, status: 'family_confirmed' | 'family_corrected', value?: string) =>
+    fetch(`${BASE}/jobs/${id}/answers`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ evidence_id, status, value }),
+      body: JSON.stringify({ question_id, status, value }),
     }).then(ok),
   remove: (id: string) => fetch(`${BASE}/jobs/${id}`, { method: 'DELETE' }),
   video: (id: string) => `${BASE}/jobs/${id}/video`,
   frame: (id: string, frame: string) => `${BASE}/jobs/${id}/frames/${frame}`,
 }
+
+export const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 
 export const fmt = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000))

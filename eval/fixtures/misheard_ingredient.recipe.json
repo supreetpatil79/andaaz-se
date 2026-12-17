@@ -112,10 +112,31 @@
    "id": "q00",
    "evidence_id": "ev00",
    "kind": "conflict",
-   "text_en": "She seemed to say \"kidney beans\" but we see carrot, milk. Which was it?",
-   "text_hi": "आपने \"जब राजमा ऐसी हो जाए तब दूध डालना\" कहा, पर वीडियो में carrot, milk दिख रहा है। सही क्या है?",
+   "text_en": "It sounded like \"kidney beans\", but the video shows carrot, milk. Which was it?",
+   "text_hi": "आवाज़ में \"kidney beans\" सुनाई दिया, पर वीडियो में carrot, milk दिख रहा है। सही क्या है?",
    "frame_id": null,
-   "clip_ms": null
+   "clip_ms": null,
+   "subject": null
+  },
+  {
+   "id": "q01",
+   "evidence_id": "ev00",
+   "kind": "quantity",
+   "text_en": "How much milk did you use? A spoon, a katori, a litre, or grams?",
+   "text_hi": "दूध कितना लिया? चम्मच, कटोरी, लीटर या ग्राम में बताइए।",
+   "frame_id": null,
+   "clip_ms": null,
+   "subject": "milk"
+  },
+  {
+   "id": "q02",
+   "evidence_id": "ev00",
+   "kind": "quantity",
+   "text_en": "How much kidney beans did you use? A spoon, a katori, a litre, or grams?",
+   "text_hi": "kidney beans कितना लिया? चम्मच, कटोरी, लीटर या ग्राम में बताइए।",
+   "frame_id": null,
+   "clip_ms": null,
+   "subject": "kidney beans"
   }
  ],
  "utterances": [

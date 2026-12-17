@@ -107,12 +107,10 @@ def get_job(job_id: str):
     if row["state"] == "done":
         recipe = Recipe(**store.stage_get(job_id, "recipe"))
         with store.db() as c:
-            confs = {r["evidence_id"]: dict(r) for r in c.execute("select * from confirmations where job_id = ?", (job_id,))}
-        kinds = {q.evidence_id: q.kind for q in recipe.questions}
-        for v in confs.values():
-            v["kind"] = kinds.get(v["evidence_id"], "cue")
-        compose.apply_confirmations(recipe.evidence, recipe.steps, recipe.ingredients, confs)
+            answers = {r["question_id"]: dict(r) for r in c.execute("select * from answers where job_id = ?", (job_id,))}
+        compose.apply_answers(recipe.evidence, recipe.steps, recipe.ingredients, recipe.questions, answers)
         out["recipe"] = recipe.model_dump(mode="json")
+        out["answers"] = {k: {"status": v["status"], "value": v["value"], "at": v["at"]} for k, v in answers.items()}
     return out
 
 
@@ -126,22 +124,25 @@ def retry(job_id: str):
     return {"id": job_id, "state": "queued"}
 
 
-class ConfirmIn(BaseModel):
-    evidence_id: str
+class AnswerIn(BaseModel):
+    question_id: str
     status: Literal["family_confirmed", "family_corrected"]
     value: str | None = None
 
 
-@app.post("/jobs/{job_id}/confirmations")
-def confirm(job_id: str, body: ConfirmIn):
+@app.post("/jobs/{job_id}/answers")
+def answer(job_id: str, body: AnswerIn):
     _job(job_id)
     recipe = store.stage_get(job_id, "recipe")
-    if not recipe or body.evidence_id not in {e["id"] for e in recipe["evidence"]}:
-        raise HTTPException(404, "No such evidence.")
-    value = (body.value or "").strip()[:120] or None
+    q = next((q for q in (recipe or {}).get("questions", []) if q["id"] == body.question_id), None)
+    if q is None:
+        raise HTTPException(404, "No such question.")
+    value = (body.value or "").strip()[:200] or None
+    if q["kind"] == "quantity" and value is None:
+        raise HTTPException(422, "Please write the amount.")
     with store.db() as c:
-        c.execute("insert or replace into confirmations values (?,?,?,?,?)",
-                  (job_id, body.evidence_id, body.status, value, store.now()))
+        c.execute("insert or replace into answers values (?,?,?,?,?)",
+                  (job_id, body.question_id, body.status, value, store.now()))
     return {"ok": True}
 
 

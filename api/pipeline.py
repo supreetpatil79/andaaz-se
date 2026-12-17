@@ -140,7 +140,7 @@ def run(job_id: str) -> None:
 def delete(job_id: str) -> None:
     shutil.rmtree(job_dir(job_id), ignore_errors=True)
     with store.db() as c:
-        for t in ("stages", "confirmations"):
+        for t in ("stages", "answers"):
             c.execute(f"delete from {t} where job_id = ?", (job_id,))
         c.execute("delete from jobs where id = ?", (job_id,))
 

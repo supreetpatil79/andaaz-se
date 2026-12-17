@@ -133,7 +133,7 @@ def test_unknown_ids_and_path_tricks_are_404(client, tmp_path):
     v = make_video(tmp_path / "a.mp4")
     jid = client.post("/jobs", files={"video": ("a.mp4", v.read_bytes(), "video/mp4")}).json()["id"]
     assert client.get(f"/jobs/{jid}/frames/..%2Finput.mp4").status_code == 404
-    assert client.post(f"/jobs/{jid}/confirmations", json={"evidence_id": "ev99", "status": "family_confirmed"}).status_code == 404
+    assert client.post(f"/jobs/{jid}/answers", json={"question_id": "q99", "status": "family_confirmed"}).status_code == 404
 
 
 def test_delete_removes_media_and_records(client, tmp_path):

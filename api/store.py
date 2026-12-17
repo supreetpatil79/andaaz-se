@@ -33,9 +33,9 @@ create table if not exists stages (
 );
 create table if not exists cache (key text primary key, value text not null);
 create table if not exists spend (day text primary key, usd real not null);
-create table if not exists confirmations (
-  job_id text not null, evidence_id text not null, status text not null,
-  value text, at text not null, primary key (job_id, evidence_id)
+create table if not exists answers (
+  job_id text not null, question_id text not null, status text not null,
+  value text, at text not null, primary key (job_id, question_id)
 );
 """
 

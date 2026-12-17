@@ -167,6 +167,7 @@ class Question(Model):
     text_hi: str
     frame_id: str | None
     clip_ms: Interval | None
+    subject: str | None = None  # ingredient an amount question is about, when not the step's own
 
 
 class Call(Model):

@@ -16,6 +16,8 @@ from .schema import (Clips, Conflict, Evidence, FrameObs, Ingredient, Quantity, 
 from .speech import norm, tokens
 
 ACTION_EN = {"add": "Add", "roast": "Roast", "stir": "Stir", "cook": "Cook", "grate": "Grate"}
+ING_HI = {"carrot": "गाजर", "milk": "दूध", "ghee": "घी", "sugar": "चीनी", "cardamom": "इलायची",
+          "nuts": "मेवे", "khoya": "खोया", "water": "पानी"}
 ING_EN = {"carrot": "the carrots", "milk": "the milk", "ghee": "ghee", "sugar": "sugar",
           "cardamom": "cardamom", "nuts": "the nuts", "khoya": "khoya", "water": "water"}
 
@@ -98,23 +100,35 @@ def _action_text(cue: align.Cue) -> str:
     return f"{ACTION_EN.get(cue.action or '', 'Then')} {ING_EN.get(cue.action_ingredient or cue.ingredient or '', '')}".strip()
 
 
-def _question(ev: Evidence, cue: align.Cue, match: align.Match, idx: int) -> Question | None:
+def _question(ev: Evidence, cue: align.Cue, match: align.Match, status: str, idx: int) -> Question | None:
+    """One question for every step the video could not settle on its own."""
     frame = ev.visual.best_frame_id if ev.visual else None
     clip = ev.visual.interval_ms if ev.visual else None
-    ing_hi = cue.quote
+    ref = (ev.speech.ref_word or "").strip(".,।") if ev.speech else ""
+    qid = f"q{idx:02d}"
     if ev.conflicts:
         c = ev.conflicts[0]
-        return Question(id=f"q{idx:02d}", evidence_id=ev.id, kind="conflict", frame_id=frame, clip_ms=clip,
-                        text_en=f"She seemed to say \"{c.speech}\" but we see {c.vision}. Which was it?",
-                        text_hi=f"आपने \"{cue.quote}\" कहा, पर वीडियो में {c.vision} दिख रहा है। सही क्या है?")
-    if cue.kind == "state_before_action" and match.status != "linked":
-        return Question(id=f"q{idx:02d}", evidence_id=ev.id, kind="cue", frame_id=frame, clip_ms=clip,
-                        text_en="When you said \"aisi\", was it this moment? If not, describe how the carrots should look.",
-                        text_hi=f"जब आपने कहा \"{ing_hi}\", क्या गाजर ऐसी दिखनी चाहिए? नहीं तो बताइए कैसी।")
+        return Question(id=qid, evidence_id=ev.id, kind="conflict", frame_id=frame, clip_ms=clip,
+                        text_en=f"It sounded like \"{c.speech}\", but the video shows {c.vision}. Which was it?",
+                        text_hi=f"आवाज़ में \"{c.speech}\" सुनाई दिया, पर वीडियो में {c.vision} दिख रहा है। सही क्या है?")
+    if cue.kind == "state_before_action" and status != "linked":
+        what_en = ING_EN.get(cue.ingredient or "", "it")
+        what_hi = {"carrot": "गाजर"}.get(cue.ingredient or "", "वह")
+        if frame:
+            return Question(id=qid, evidence_id=ev.id, kind="cue", frame_id=frame, clip_ms=clip,
+                            text_en=f"When you said \"{ref or 'aisi'}\", is this how {what_en} should look?",
+                            text_hi=f"जब आपने \"{ref or 'ऐसी'}\" कहा, क्या {what_hi} ऐसी दिखनी चाहिए?")
+        return Question(id=qid, evidence_id=ev.id, kind="cue", frame_id=None, clip_ms=None,
+                        text_en=f"We couldn't see {what_en} clearly. When you said \"{ref or 'aisi'}\", how should they look?",
+                        text_hi=f"वीडियो में {what_hi} साफ़ नहीं दिखी। \"{ref or 'ऐसी'}\" यानी कैसी दिखनी चाहिए?")
     if cue.kind == "amount" and ev.quantity.source == "unknown":
-        return Question(id=f"q{idx:02d}", evidence_id=ev.id, kind="quantity", frame_id=frame, clip_ms=clip,
-                        text_en=f"How much {ING_EN.get(cue.ingredient or '', 'of it')} is \"{cue.quote}\"? A spoon, a katori, or grams?",
-                        text_hi=f"\"{cue.quote}\" — कितना? चम्मच, कटोरी या ग्राम में बताइए।")
+        return Question(id=qid, evidence_id=ev.id, kind="quantity", frame_id=frame, clip_ms=clip,
+                        text_en=f"How much {ING_EN.get(cue.ingredient or '', 'of it')} is \"{ref or 'this much'}\"? A spoon, a katori, or grams?",
+                        text_hi=f"\"{ref or 'इतना'}\" यानी कितना? चम्मच, कटोरी या ग्राम में बताइए।")
+    if status in ("speech_only", "needs_confirmation"):
+        return Question(id=qid, evidence_id=ev.id, kind="cue", frame_id=frame, clip_ms=clip,
+                        text_en="We heard this step but couldn't see it. Is there anything to watch for?",
+                        text_hi="यह बात सुनाई दी पर दिखी नहीं। इसमें किस बात का ध्यान रखना है?")
     return None
 
 
@@ -165,7 +179,7 @@ def compose(utts: list[Utterance], words: list[Word], frames: list[FrameObs], ma
         evidence.append(ev)
         steps.append(Step(index=0, action=_action_text(cue), subject=cue.ingredient, evidence_id=ev.id, status=status,
                           reason=m.reason or "", clips=Clips(see_ms=see, hear_ms=hear)))
-        if (q := _question(ev, cue, m, len(questions))) is not None:
+        if (q := _question(ev, cue, m, status, len(questions))) is not None:
             questions.append(q)
         for ing in {cue.ingredient, cue.action_ingredient} - {None}:
             entry = ingredients.setdefault(ing, Ingredient(name=ing, quantity=Quantity(), evidence_ids=[]))
@@ -186,22 +200,45 @@ def compose(utts: list[Utterance], words: list[Word], frames: list[FrameObs], ma
     steps.sort(key=when)
     for n, s in enumerate(steps, 1):
         s.index = n
+    asked = {q.evidence_id for q in questions if q.kind == "quantity"}
+    for ing in ingredients.values():
+        if ing.quantity.source == "unknown" and not asked & set(ing.evidence_ids):
+            ev_id = ing.evidence_ids[0]
+            ev = next(e for e in evidence if e.id == ev_id)
+            name = {"carrot": "carrots"}.get(ing.name, ing.name)
+            questions.append(Question(
+                id=f"q{len(questions):02d}", evidence_id=ev_id, kind="quantity",
+                frame_id=ev.visual.best_frame_id if ev.visual else None, clip_ms=None, subject=ing.name,
+                text_en=f"How much {name} went in? Say it the way she measures: spoons, katoris, a litre, or grams.",
+                text_hi=f"{ING_HI.get(ing.name, ing.name)} कितना लिया? चम्मच, कटोरी, लीटर या ग्राम में बताइए।"))
     return steps, evidence, list(ingredients.values()), questions
 
 
-def apply_confirmations(evidence: list[Evidence], steps: list[Step], ingredients: list[Ingredient],
-                        confirmations: dict[str, dict]) -> None:
-    """Family answers update the recipe without erasing the original evidence."""
-    for ev in evidence:
-        c = confirmations.get(ev.id)
-        if not c:
+def apply_answers(evidence: list[Evidence], steps: list[Step], ingredients: list[Ingredient],
+                  questions: list[Question], answers: dict[str, dict]) -> None:
+    """Family answers update the recipe without erasing the original evidence.
+
+    `answers` maps question id -> {"status", "value", "at"}.
+    """
+    by_ev = {e.id: e for e in evidence}
+    for q in questions:
+        a = answers.get(q.id)
+        if not a:
             continue
-        ev.confirmation.status, ev.confirmation.value, ev.confirmation.at = c["status"], c.get("value"), c["at"]
-        if c.get("kind") == "quantity" and c.get("value"):
-            ev.quantity = Quantity(text=c["value"], source="family", derivation="Confirmed by family")
-            for ing in ingredients:
-                if ev.id in ing.evidence_ids:
-                    ing.quantity = ev.quantity
+        ev = by_ev[q.evidence_id]
+        if q.kind == "quantity":
+            qty = Quantity(text=a.get("value"), source="family", derivation="Confirmed by family")
+            target = q.subject
+            if target is None:
+                ev.quantity = qty
+                target = next((g.name for g in ingredients if ev.id in g.evidence_ids and
+                               g.quantity.source == "unknown"), None)
+            for g in ingredients:
+                if g.name == target:
+                    g.quantity = qty
+            if q.subject is not None:
+                continue
+        ev.confirmation.status, ev.confirmation.value, ev.confirmation.at = a["status"], a.get("value"), a["at"]
         step = next(s for s in steps if s.evidence_id == ev.id)
-        if step.status in ("needs_confirmation", "conflict") and c["status"] == "family_confirmed":
+        if step.status in ("needs_confirmation", "conflict", "speech_only"):
             step.reason = f"Family confirmed. Original: {step.reason}"

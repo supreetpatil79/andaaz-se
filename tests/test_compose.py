@@ -16,7 +16,7 @@ def test_hero_evidence_record_keeps_both_times():
     assert ev.visual.interval_ms[1] < 21_000
     assert ev.offset_ms < 0  # shown before it was said
     assert s.clips.see_ms[1] < 21_000 and s.clips.hear_ms[0] < 24_000 < s.clips.hear_ms[1]
-    assert not questions
+    assert not [q for q in questions if q.kind != "quantity"]
 
 
 def test_hidden_pan_produces_a_question_and_no_see_clip():
@@ -61,13 +61,41 @@ def test_misheard_ingredient_is_a_conflict_not_an_overwrite():
     assert questions[0].kind == "conflict"
 
 
-def test_family_confirmation_updates_quantity_and_keeps_original():
+def test_family_answer_updates_quantity_and_keeps_original():
     words, u = say("थोड़ा सा घी डालो", 5_000)
-    steps, evidence, ingredients, _ = run(words, u, [])
-    compose.apply_confirmations(evidence, steps, ingredients, {
-        evidence[0].id: {"status": "family_corrected", "kind": "quantity", "value": "2 chammach", "at": "2026-12-18T10:00:00Z"}})
+    steps, evidence, ingredients, questions = run(words, u, [])
+    q = next(q for q in questions if q.kind == "quantity")
+    compose.apply_answers(evidence, steps, ingredients, questions, {
+        q.id: {"status": "family_corrected", "value": "2 chammach", "at": "2026-12-18T10:00:00Z"}})
     assert evidence[0].quantity.source == "family" and ingredients[0].quantity.text == "2 chammach"
     assert evidence[0].speech.quote == "थोड़ा सा घी डालो"
+
+
+def test_every_unsettled_step_and_unknown_amount_gets_a_question():
+    words, u = say(HERO, 24_000)
+    steps, evidence, ingredients, questions = run(words, u, hero_frames())
+    assert steps[0].status == "linked"
+    asked = {q.subject for q in questions if q.kind == "quantity"}
+    assert asked == {"carrot", "milk"}  # nothing was said about amounts
+
+
+def test_ingredient_answers_do_not_overwrite_each_other():
+    words, u = say(HERO, 24_000)
+    steps, evidence, ingredients, questions = run(words, u, hero_frames())
+    qs = {q.subject: q for q in questions if q.kind == "quantity"}
+    compose.apply_answers(evidence, steps, ingredients, questions, {
+        qs["milk"].id: {"status": "family_corrected", "value": "1 litre", "at": "t"},
+        qs["carrot"].id: {"status": "family_corrected", "value": "1 kilo", "at": "t"}})
+    got = {g.name: g.quantity.text for g in ingredients}
+    assert got == {"milk": "1 litre", "carrot": "1 kilo"}
+
+
+def test_cue_question_without_a_frame_does_not_point_at_one():
+    frames = pan(12_000, 21_000, "unknown", vis=0.1, occluded=True) + pour(21_000, 25_000)
+    words, u = say(HERO, 24_000)
+    _, _, _, questions = run(words, u, frames)
+    cue = next(q for q in questions if q.kind == "cue")
+    assert cue.frame_id is None and "couldn't see" in cue.text_en
 
 
 def test_vision_parser_drops_invented_ids_and_clamps_visibility():

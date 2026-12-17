@@ -11,12 +11,18 @@ export function StepPlayer({ jobId, step, evidence, ingredient }: { jobId: strin
   const video = useRef<HTMLVideoElement>(null)
   const [mode, setMode] = useState<Mode>(null)
 
-  // Cancel any loop when the step changes or the component unmounts.
+  // Show the step's own moment before anything is pressed; cancel any playback on step change.
   useEffect(() => {
     setMode(null)
     const v = video.current
+    const at = (step.clips.see_ms?.[0] ?? step.clips.hear_ms?.[0] ?? 0) / 1000
+    if (v) {
+      const seek = () => { v.currentTime = at }
+      if (v.readyState >= 1) seek()
+      else v.addEventListener('loadedmetadata', seek, { once: true })
+    }
     return () => { v?.pause() }
-  }, [step.index])
+  }, [step.index, step.clips.see_ms, step.clips.hear_ms])
 
   useEffect(() => {
     const v = video.current
@@ -44,7 +50,7 @@ export function StepPlayer({ jobId, step, evidence, ingredient }: { jobId: strin
 
   return (
     <div className="player">
-      <video ref={video} src={api.video(jobId)} playsInline preload="metadata"
+      <video ref={video} src={api.video(jobId)} playsInline preload="auto"
         poster={evidence.visual ? api.frame(jobId, evidence.visual.best_frame_id) : undefined} />
       <div className="player-actions">
         {see ? (

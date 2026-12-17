@@ -105,10 +105,31 @@
    "id": "q00",
    "evidence_id": "ev00",
    "kind": "cue",
-   "text_en": "When you said \"aisi\", was it this moment? If not, describe how the carrots should look.",
-   "text_hi": "जब आपने कहा \"जब गाजर ऐसी हो जाए तब दूध डालना\", क्या गाजर ऐसी दिखनी चाहिए? नहीं तो बताइए कैसी।",
+   "text_en": "We couldn't see the carrots clearly. When you said \"ऐसी\", how should they look?",
+   "text_hi": "वीडियो में गाजर साफ़ नहीं दिखी। \"ऐसी\" यानी कैसी दिखनी चाहिए?",
    "frame_id": null,
-   "clip_ms": null
+   "clip_ms": null,
+   "subject": null
+  },
+  {
+   "id": "q01",
+   "evidence_id": "ev00",
+   "kind": "quantity",
+   "text_en": "How much milk did you use? A spoon, a katori, a litre, or grams?",
+   "text_hi": "दूध कितना लिया? चम्मच, कटोरी, लीटर या ग्राम में बताइए।",
+   "frame_id": null,
+   "clip_ms": null,
+   "subject": "milk"
+  },
+  {
+   "id": "q02",
+   "evidence_id": "ev00",
+   "kind": "quantity",
+   "text_en": "How much carrots did you use? A spoon, a katori, a litre, or grams?",
+   "text_hi": "गाजर कितना लिया? चम्मच, कटोरी, लीटर या ग्राम में बताइए।",
+   "frame_id": null,
+   "clip_ms": null,
+   "subject": "carrot"
   }
  ],
  "utterances": [
