@@ -10,8 +10,8 @@ No live demo.
 | 0:30–0:45 | Landing → Choose MP4 → disclosure expanded | "Andaaz Se. Upload a short family video. Audio pieces and frames go to Amazon Bedrock. The video stays here." |
 | 0:45–1:00 | Processing milestones | "Voxtral reads her Hindi. Nova Pro looks at each frame without the transcript. Then our own engine links the two." |
 | 1:00–1:30 | Cook along, the aisi step → **See the carrots** loop → **Hear Dadi** | "Here's what she meant: the last clear view of the carrots *before* the milk, not the frame at the same time as her words." |
-| 1:30–1:45 | Why this frame? (both times, the gap, the reason) | "Every step keeps its evidence: when she said it, when we saw it, and why." |
-| 1:45–2:10 | Occluded take → "We can't see the carrots before the milk goes in" → Puchho Dadi Se question with the frame | "When the video can't answer, it doesn't guess. It asks the family." |
+| 1:30–1:50 | Why this step? side by side: "At her words" (milk already in) beside "What she meant" (carrots before the pour), then the gap and the reason | "Left: the frame at her words, with the milk already in. Right: what she meant, seven seconds earlier. Every step keeps that evidence." |
+| 1:50–2:10 | Occluded take → "We can't see the carrots before the milk goes in" → Puchho Dadi Se question with the frame | "When the video can't answer, it doesn't guess. It asks the family." |
 | 2:10–2:25 | Answer "2 chammach" → Ingredients shows family confirmed | "Her answer goes into the recipe, and the original stays." |
 | 2:25–2:45 | Evaluation table (real numbers from eval/report.md) | "On our labelled clips: same-time frames versus ours, including the held-out take." |
 | 2:45–2:55 | Title card | "Andaaz Se. Keep the recipe, and the way she made it." |

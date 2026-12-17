@@ -49,6 +49,7 @@ Configuration is read from the environment; see [`.env.example`](.env.example).
 | `make test` | Unit tests (no network) and a web build |
 | `make live` | Live AWS checks (a few cents) |
 | `python -m eval.score eval/annotations/*.json` | Score processed clips against hand labels |
+| `python -m eval.fixtures` | Score the constructed test cases (no AWS) |
 | `make clean` | Delete every local job, frame, audio file and cached model output |
 
 ## API
@@ -81,7 +82,7 @@ Configuration is read from the environment; see [`.env.example`](.env.example).
 
 ## Docs
 
-[Plan](docs/PLAN.md) · [Write-up](docs/WRITEUP.md) · [Demo script](docs/DEMO.md) ·
+[Architecture](docs/ARCHITECTURE.md) · [Plan](docs/PLAN.md) · [Write-up](docs/WRITEUP.md) · [Demo script](docs/DEMO.md) ·
 [Evaluation](docs/EVALUATION.md) · [Third-party](THIRD_PARTY.md)
 
 ## License
