@@ -100,8 +100,9 @@ def get_job(job_id: str):
         recipe = Recipe(**store.stage_get(job_id, "recipe"))
         with store.db() as c:
             confs = {r["evidence_id"]: dict(r) for r in c.execute("select * from confirmations where job_id = ?", (job_id,))}
+        kinds = {q.evidence_id: q.kind for q in recipe.questions}
         for v in confs.values():
-            v["kind"] = "quantity" if v["status"] == "family_corrected" else "cue"
+            v["kind"] = kinds.get(v["evidence_id"], "cue")
         compose.apply_confirmations(recipe.evidence, recipe.steps, recipe.ingredients, confs)
         out["recipe"] = recipe.model_dump(mode="json")
     return out
