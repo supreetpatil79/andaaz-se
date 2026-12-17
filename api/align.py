@@ -78,7 +78,7 @@ def cues(utterances: list[Utterance], words: dict[str, Word]) -> list[Cue]:
                 obj = [(act_i - i, n) for i, n in ings if state_i < i < act_i]
                 act_ing = min(obj)[1] if obj else None
             out.append(Cue("state_before_action", u.id, u.word_ids, toks[state_i].id, speech_span(state_i),
-                           nearest_ing(state_i, before_only=True) or nearest_ing(state_i), act, act_ing, u.text))
+                           nearest_ing(state_i, before_only=True), act, act_ing, u.text))
         elif amount_i is not None:
             out.append(Cue("amount", u.id, u.word_ids, toks[amount_i].id, speech_span(amount_i),
                            nearest_ing(amount_i), verbs[0][1] if verbs else None, None, u.text))

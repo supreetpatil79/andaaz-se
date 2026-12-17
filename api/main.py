@@ -1,0 +1,163 @@
+"""HTTP API. Binds to 127.0.0.1; CORS limited to the local web app."""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import shutil
+import threading
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from typing import Literal
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel
+
+from . import compose, media, pipeline, store
+from .schema import Recipe
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+ORIGINS = os.environ.get("WEB_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+_ID = re.compile(r"^[a-f0-9]{32}$")
+_FRAME = re.compile(r"^f\d{6}$")
+
+app = FastAPI(title="Andaaz Se", version=pipeline.PIPELINE_VERSION)
+app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST", "DELETE"],
+                   allow_headers=["content-type"])
+worker = ThreadPoolExecutor(max_workers=1)
+_submit_lock = threading.Lock()
+
+
+def _job(job_id: str):
+    if not _ID.match(job_id):
+        raise HTTPException(404, "No such job.")
+    with store.db() as c:
+        row = c.execute("select * from jobs where id = ?", (job_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "No such job.")
+    return row
+
+
+@app.on_event("startup")
+def recover() -> None:
+    with store.db() as c:
+        c.execute("update jobs set state = 'interrupted', updated_at = ? where state in ('queued','running')",
+                  (store.now(),))
+
+
+@app.get("/health")
+def health():
+    return {"ok": True, "version": pipeline.PIPELINE_VERSION}
+
+
+@app.post("/jobs", status_code=202)
+async def create_job(request: Request, video: UploadFile = File(...), language: str = Form("hi")):
+    if language not in ("hi", "en"):
+        raise HTTPException(422, "Language must be hi or en.")
+    length = int(request.headers.get("content-length") or 0)
+    if length > media.MAX_BYTES + 1_000_000:
+        raise HTTPException(413, "The video is larger than 60 MB.")
+    job_id = uuid.uuid4().hex
+    d = pipeline.job_dir(job_id)
+    d.mkdir(parents=True)
+    dest = d / "input.mp4"
+    size = 0
+    with dest.open("wb") as f:
+        while chunk := await video.read(1 << 20):
+            size += len(chunk)
+            if size > media.MAX_BYTES:
+                pipeline.delete(job_id)
+                raise HTTPException(413, "The video is larger than 60 MB.")
+            f.write(chunk)
+    try:
+        media.probe(dest)
+    except media.MediaError as e:
+        pipeline.delete(job_id)
+        raise HTTPException(422, str(e))
+    digest = media.sha256(dest)
+    key = f"{pipeline.PIPELINE_VERSION}"
+    with _submit_lock, store.db() as c:
+        prev = c.execute("select id from jobs where media_sha256 = ? and language = ? and pipeline_key = ? "
+                         "and state = 'done' order by created_at desc limit 1", (digest, language, key)).fetchone()
+        if prev:
+            shutil.rmtree(d, ignore_errors=True)
+            return {"id": prev["id"], "state": "done", "reused": True}
+        c.execute("insert into jobs values (?,?,?,?,?,?,?,?,?)",
+                  (job_id, digest, language, key, "queued", None, None, store.now(), store.now()))
+    worker.submit(pipeline.run, job_id)
+    return {"id": job_id, "state": "queued", "reused": False}
+
+
+@app.get("/jobs/{job_id}")
+def get_job(job_id: str):
+    row = _job(job_id)
+    out = {"id": job_id, "state": row["state"], "stage": row["stage"],
+           "milestone": pipeline.MILESTONES.get(row["stage"] or "", None), "error": row["error"]}
+    if row["state"] == "done":
+        recipe = Recipe(**store.stage_get(job_id, "recipe"))
+        with store.db() as c:
+            confs = {r["evidence_id"]: dict(r) for r in c.execute("select * from confirmations where job_id = ?", (job_id,))}
+        for v in confs.values():
+            v["kind"] = "quantity" if v["status"] == "family_corrected" else "cue"
+        compose.apply_confirmations(recipe.evidence, recipe.steps, recipe.ingredients, confs)
+        out["recipe"] = recipe.model_dump(mode="json")
+    return out
+
+
+@app.post("/jobs/{job_id}/retry", status_code=202)
+def retry(job_id: str):
+    row = _job(job_id)
+    if row["state"] not in ("failed", "interrupted"):
+        raise HTTPException(409, "Only failed or interrupted jobs can be retried.")
+    pipeline.set_state(job_id, "queued")
+    worker.submit(pipeline.run, job_id)
+    return {"id": job_id, "state": "queued"}
+
+
+class ConfirmIn(BaseModel):
+    evidence_id: str
+    status: Literal["family_confirmed", "family_corrected"]
+    value: str | None = None
+
+
+@app.post("/jobs/{job_id}/confirmations")
+def confirm(job_id: str, body: ConfirmIn):
+    _job(job_id)
+    recipe = store.stage_get(job_id, "recipe")
+    if not recipe or body.evidence_id not in {e["id"] for e in recipe["evidence"]}:
+        raise HTTPException(404, "No such evidence.")
+    value = (body.value or "").strip()[:120] or None
+    with store.db() as c:
+        c.execute("insert or replace into confirmations values (?,?,?,?,?)",
+                  (job_id, body.evidence_id, body.status, value, store.now()))
+    return {"ok": True}
+
+
+@app.get("/jobs/{job_id}/video")
+def video(job_id: str):
+    _job(job_id)
+    path = pipeline.job_dir(job_id) / "input.mp4"
+    if not path.exists():
+        raise HTTPException(404, "Video deleted.")
+    return FileResponse(path, media_type="video/mp4")  # Starlette serves Range requests
+
+
+@app.get("/jobs/{job_id}/frames/{frame_id}")
+def frame(job_id: str, frame_id: str):
+    _job(job_id)
+    if not _FRAME.match(frame_id):
+        raise HTTPException(404, "No such frame.")
+    path = pipeline.job_dir(job_id) / "frames" / f"{frame_id}.jpg"
+    if not path.exists():
+        raise HTTPException(404, "No such frame.")
+    return FileResponse(path, media_type="image/jpeg")
+
+
+@app.delete("/jobs/{job_id}", status_code=204)
+def delete_job(job_id: str):
+    _job(job_id)
+    pipeline.delete(job_id)
+    return Response(status_code=204)

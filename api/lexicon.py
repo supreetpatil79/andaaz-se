@@ -16,6 +16,11 @@ INGREDIENTS: dict[str, set[str]] = {
     "nuts": {"मेवा", "मेवे", "काजू", "बादाम", "kaju", "badam", "mewa", "nuts", "almonds", "cashews"},
     "khoya": {"खोया", "मावा", "khoya", "mawa"},
     "water": {"पानी", "paani", "pani", "water"},
+    # Common foods outside this recipe, so a mishearing (गाजर -> राजमा) becomes a visible conflict.
+    "kidney beans": {"राजमा", "rajma", "rajmah"},
+    "onion": {"प्याज़", "प्याज", "pyaaz", "pyaz", "onion"},
+    "potato": {"आलू", "aloo", "alu", "potato"},
+    "tomato": {"टमाटर", "tamatar", "tomato"},
 }
 
 # verb stems -> action kind
