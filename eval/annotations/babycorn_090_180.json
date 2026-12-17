@@ -1,0 +1,35 @@
+{
+  "clip": "babycorn_090_180.mp4",
+  "media_sha256": "2cbe81555bba9df300075c6c5b0d4167155fe05696ff32868dbb31de7402b41a",
+  "split": "tuning",
+  "labeller": "Claude (coding assistant), from 1 fps contact sheets; speech spans approximate (from 30 s transcript windows), before running the pipeline on this clip",
+  "source": "eval/external/SOURCES.md",
+  "cues": [
+    {
+      "id": "thoda-namak",
+      "kind": "amount",
+      "speech_ms": [0, 9000],
+      "answerable": true,
+      "valid_ms": [3000, 6000],
+      "reference_ms": 4000,
+      "note": "blue measuring spoon tipping salt over the bowl"
+    },
+    {
+      "id": "thoda-maida",
+      "kind": "amount",
+      "speech_ms": [47000, 58000],
+      "answerable": true,
+      "valid_ms": [52000, 56000],
+      "reference_ms": 54000,
+      "note": "second spoon of flour over the coated pieces"
+    }
+  ],
+  "ingredients": ["salt", "black pepper", "chilli powder", "cornflour", "maida", "baby corn"],
+  "contradictions": [],
+  "quantities": [
+    {"ingredient": "black pepper", "said": "हाफ टीस्पून", "weighed_g": null},
+    {"ingredient": "cornflour", "said": "3 टेबलस्पून", "weighed_g": null},
+    {"ingredient": "maida", "said": "2 टेबलस्पून", "weighed_g": null},
+    {"ingredient": "salt", "said": "थोड़ा सा", "weighed_g": null}
+  ]
+}
