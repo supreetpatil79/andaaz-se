@@ -6,7 +6,7 @@ import pytest
 from botocore.exceptions import ClientError, EndpointConnectionError
 from fastapi.testclient import TestClient
 
-from api import bedrock, pipeline, store, vision
+from api import bedrock, pipeline, store, vision, vision2
 from api.schema import Call
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -159,6 +159,7 @@ def new_job(video: Path) -> str:
 
 def test_video_without_speech_finishes_with_a_note_and_no_speech_calls(tmp_path, monkeypatch):
     monkeypatch.setattr(vision, "observe", lambda paths, ledger: ([], []))
+    monkeypatch.setattr(vision2, "observe", lambda paths, ledger: ([], []))
     jid = new_job(make_video(tmp_path / "q.mp4", seconds=4))  # silent audio track
     pipeline.run(jid)
     with store.db() as c:
@@ -173,6 +174,7 @@ def test_failed_stage_resumes_without_redoing_finished_stages(tmp_path, monkeypa
         raise EndpointConnectionError(endpoint_url="x")
 
     monkeypatch.setattr(vision, "observe", boom)
+    monkeypatch.setattr(vision2, "observe", boom)
     jid = new_job(make_video(tmp_path / "q.mp4", seconds=3))
     pipeline.run(jid)
     with store.db() as c:
@@ -181,9 +183,10 @@ def test_failed_stage_resumes_without_redoing_finished_stages(tmp_path, monkeypa
     assert store.stage_get(jid, "speech") is not None
 
     monkeypatch.setattr(vision, "observe", lambda paths, ledger: ([], []))
+    monkeypatch.setattr(vision2, "observe", lambda paths, ledger: ([], []))
     pipeline.run(jid)
     stages = {s["name"]: s["cached"] for s in store.stage_get(jid, "recipe")["provenance"]["stages"]}
-    assert stages["speech"] is True and stages["vision"] is False
+    assert stages["speech"] is True and stages["vision2" if pipeline.V2 else "vision"] is False
 
 
 def test_purge_deletes_old_jobs_only(tmp_path):

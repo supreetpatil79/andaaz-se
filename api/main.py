@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from . import compose, media, pipeline, store
+from . import compose, compose2, media, pipeline, store
 from .schema import Recipe
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -108,7 +108,9 @@ def get_job(job_id: str):
         recipe = Recipe(**store.stage_get(job_id, "recipe"))
         with store.db() as c:
             answers = {r["question_id"]: dict(r) for r in c.execute("select * from answers where job_id = ?", (job_id,))}
-        compose.apply_answers(recipe.evidence, recipe.steps, recipe.ingredients, recipe.questions, answers)
+        v1 = recipe.provenance.pipeline_version.startswith("0.")
+        (compose if v1 else compose2).apply_answers(recipe.evidence, recipe.steps, recipe.ingredients,
+                                                    recipe.questions, answers)
         out["recipe"] = recipe.model_dump(mode="json")
         out["answers"] = {k: {"status": v["status"], "value": v["value"], "at": v["at"]} for k, v in answers.items()}
     return out
@@ -140,6 +142,8 @@ def answer(job_id: str, body: AnswerIn):
     value = (body.value or "").strip()[:200] or None
     if q["kind"] == "quantity" and value is None:
         raise HTTPException(422, "Please write the amount.")
+    if q["kind"] == "choose" and body.status == "confirmed" and value not in (q.get("options") or []):
+        raise HTTPException(422, "Pick one of the offered moments.")
     with store.db() as c:
         c.execute("insert or replace into answers values (?,?,?,?,?)",
                   (job_id, body.question_id, body.status, value, store.now()))
