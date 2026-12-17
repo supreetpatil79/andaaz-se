@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from . import compose, media, pipeline, store
 from .schema import Recipe
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 ORIGINS = os.environ.get("WEB_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
 _ID = re.compile(r"^[a-f0-9]{32}$")
 _FRAME = re.compile(r"^f\d{6}$")
@@ -41,11 +41,16 @@ def _job(job_id: str):
     return row
 
 
+RETENTION_DAYS = int(os.environ.get("RETENTION_DAYS", "7"))
+
+
 @app.on_event("startup")
 def recover() -> None:
     with store.db() as c:
         c.execute("update jobs set state = 'interrupted', updated_at = ? where state in ('queued','running')",
                   (store.now(),))
+    purged = pipeline.purge_older_than(RETENTION_DAYS)
+    pipeline.event("-", "startup", purged_jobs=purged, retention_days=RETENTION_DAYS)
 
 
 @app.get("/health")
@@ -80,11 +85,14 @@ async def create_job(request: Request, video: UploadFile = File(...), language: 
     digest = media.sha256(dest)
     key = f"{pipeline.PIPELINE_VERSION}"
     with _submit_lock, store.db() as c:
-        prev = c.execute("select id from jobs where media_sha256 = ? and language = ? and pipeline_key = ? "
-                         "and state = 'done' order by created_at desc limit 1", (digest, language, key)).fetchone()
+        # Idempotent: the same bytes, language and pipeline version map to one job, whether it is
+        # finished or still in progress. Failed jobs are not reused; retry them instead.
+        prev = c.execute("select id, state from jobs where media_sha256 = ? and language = ? and pipeline_key = ? "
+                         "and state in ('done','queued','running') order by created_at desc limit 1",
+                         (digest, language, key)).fetchone()
         if prev:
             shutil.rmtree(d, ignore_errors=True)
-            return {"id": prev["id"], "state": "done", "reused": True}
+            return {"id": prev["id"], "state": prev["state"], "reused": True}
         c.execute("insert into jobs values (?,?,?,?,?,?,?,?,?)",
                   (job_id, digest, language, key, "queued", None, None, store.now(), store.now()))
     worker.submit(pipeline.run, job_id)

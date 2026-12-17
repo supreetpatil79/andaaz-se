@@ -143,8 +143,10 @@ def compose(utts: list[Utterance], words: list[Word], frames: list[FrameObs], ma
             visual = VisualEvidence(frame_ids=m.event.frame_ids, interval_ms=m.event.interval_ms,
                                     best_frame_id=m.event.best_frame_id, cue=m.event.state if m.event.state != "unknown" else None)
         win = align.window(cue, boundaries, duration_ms)
+        ref_ms = (cue.speech_ms[0] + cue.speech_ms[1]) // 2
+        same_time = min(frames, key=lambda f: abs(f.ms - ref_ms)).id if frames else None
         ev = Evidence(
-            id=f"ev{i:02d}", speech=speech, visual=visual,
+            id=f"ev{i:02d}", speech=speech, visual=visual, same_time_frame_id=same_time,
             offset_ms=(visual.interval_ms[0] - cue.speech_ms[0]) if visual else None,
             quantity=spoken_quantity(u.text, cue.ingredient if cue.kind != "state_before_action" else cue.action_ingredient, calibration),
             score=m.score, uncertainty=list(m.uncertainty), conflicts=conflicts(cue, m, evs, win, frames), reason=m.reason)

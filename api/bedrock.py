@@ -8,12 +8,16 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import logging
 import os
+import random
 import time
+from datetime import date
 from functools import lru_cache
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import ClientError, ConnectionError as BotoConnectionError, ReadTimeoutError
 
 from . import store
 from .schema import Call
@@ -23,6 +27,13 @@ SPEECH_MODEL = os.environ.get("SPEECH_MODEL", "mistral.voxtral-small-24b-2507")
 VISION_MODEL = os.environ.get("VISION_MODEL", "us.amazon.nova-pro-v1:0")
 TEXT_MODEL = os.environ.get("TEXT_MODEL", "us.amazon.nova-lite-v1:0")
 MAX_CALLS_PER_JOB = int(os.environ.get("MAX_CALLS_PER_JOB", "160"))
+MAX_DAILY_USD = float(os.environ.get("MAX_DAILY_USD", "2.00"))
+RETRY_ATTEMPTS = 4
+RETRY_BASE_S = 1.0
+RETRYABLE_CODES = {"ThrottlingException", "ServiceUnavailableException", "ModelNotReadyException",
+                   "InternalServerException", "ModelTimeoutException", "TooManyRequestsException"}
+log = logging.getLogger("andaaz.bedrock")
+_sleep = time.sleep  # replaced in tests
 
 # USD per 1M tokens (input, output). Published on-demand prices; update if AWS changes them.
 PRICES = {
@@ -36,11 +47,43 @@ class BudgetExceeded(RuntimeError):
     pass
 
 
+def spent_today() -> float:
+    with store.db() as c:
+        row = c.execute("select usd from spend where day = ?", (date.today().isoformat(),)).fetchone()
+    return row["usd"] if row else 0.0
+
+
+def _record_spend(usd: float) -> None:
+    with store.db() as c:
+        c.execute("insert into spend(day, usd) values (?, ?) on conflict(day) do update set usd = usd + ?",
+                  (date.today().isoformat(), usd, usd))
+
+
+def _retryable(e: Exception) -> bool:
+    if isinstance(e, (BotoConnectionError, ReadTimeoutError)):
+        return True
+    return isinstance(e, ClientError) and e.response.get("Error", {}).get("Code") in RETRYABLE_CODES
+
+
+def with_retry(fn, what: str):
+    """Exponential backoff with full jitter on throttling, transient service and network errors."""
+    for attempt in range(RETRY_ATTEMPTS):
+        try:
+            return fn()
+        except Exception as e:  # noqa: BLE001
+            if attempt == RETRY_ATTEMPTS - 1 or not _retryable(e):
+                raise
+            delay = random.uniform(0, RETRY_BASE_S * 2 ** attempt)
+            log.warning(json.dumps({"event": "retry", "call": what, "attempt": attempt + 1,
+                                    "error": type(e).__name__, "sleep_s": round(delay, 2)}))
+            _sleep(delay)
+
+
 @lru_cache(maxsize=1)
 def client():
     return boto3.client("bedrock-runtime", region_name=REGION,
                         config=Config(read_timeout=60, connect_timeout=5,
-                                      retries={"max_attempts": 3, "mode": "standard"}))
+                                      retries={"max_attempts": 1, "mode": "standard"}))  # retries: with_retry
 
 
 class Ledger:
@@ -56,9 +99,14 @@ class Ledger:
     def check(self) -> None:
         if self.live_calls() >= MAX_CALLS_PER_JOB:
             raise BudgetExceeded(f"request cap of {MAX_CALLS_PER_JOB} model calls reached")
+        if spent_today() >= MAX_DAILY_USD:
+            raise BudgetExceeded(f"daily spending limit of ${MAX_DAILY_USD:.2f} reached")
 
     def add(self, call: Call) -> None:
         self.calls.append(call)
+        if not call.cached:
+            pin, pout = PRICES.get(call.model, (0.0, 0.0))
+            _record_spend(call.input_tokens / 1e6 * pin + call.output_tokens / 1e6 * pout)
 
     def cost(self) -> float:
         total = 0.0
@@ -93,7 +141,8 @@ def transcribe(audio_mp3: bytes, prompt: str, ledger: Ledger, stage: str) -> str
         "temperature": 0,
     }
     t = time.monotonic()
-    resp = json.loads(client().invoke_model(modelId=SPEECH_MODEL, body=json.dumps(body))["body"].read())
+    resp = with_retry(lambda: json.loads(client().invoke_model(modelId=SPEECH_MODEL, body=json.dumps(body))["body"].read()),
+                      "speech")
     usage = resp.get("usage") or {}
     text = (resp["choices"][0]["message"]["content"] or "").strip()
     ledger.add(Call(stage=stage, provider="bedrock", model=SPEECH_MODEL,
@@ -112,9 +161,10 @@ def converse_json(model: str, system: str, content: list[dict], ledger: Ledger, 
         return hit["text"]
     ledger.check()
     t = time.monotonic()
-    resp = client().converse(modelId=model, system=[{"text": system}],
-                             messages=[{"role": "user", "content": content}],
-                             inferenceConfig={"maxTokens": max_tokens, "temperature": 0})
+    resp = with_retry(lambda: client().converse(modelId=model, system=[{"text": system}],
+                                                messages=[{"role": "user", "content": content}],
+                                                inferenceConfig={"maxTokens": max_tokens, "temperature": 0}),
+                      stage)
     text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
     usage = resp.get("usage") or {}
     ledger.add(Call(stage=stage, provider="bedrock", model=model,

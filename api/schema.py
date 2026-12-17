@@ -123,6 +123,7 @@ class Evidence(Model):
     id: str
     speech: SpeechEvidence | None
     visual: VisualEvidence | None
+    same_time_frame_id: str | None = None  # the naive answer: frame nearest the spoken reference
     offset_ms: int | None  # visual.start − speech.start; negative = shown before said
     quantity: Quantity = Field(default_factory=Quantity)
     score: Score | None = None
@@ -175,6 +176,12 @@ class Call(Model):
     cached: bool = False
 
 
+class StageTrace(Model):
+    name: str
+    ms: int
+    cached: bool
+
+
 class Provenance(Model):
     pipeline_version: str
     media_sha256: str
@@ -182,6 +189,8 @@ class Provenance(Model):
     models: dict[str, str]
     calls: list[Call] = Field(default_factory=list)
     est_cost_usd: float = 0.0
+    stages: list[StageTrace] = Field(default_factory=list)
+    latency_ms: int = 0
 
 
 class Recipe(Model):
@@ -197,3 +206,4 @@ class Recipe(Model):
     words: list[Word]
     frames: list[FrameObs]
     provenance: Provenance
+    notes: list[str] = Field(default_factory=list)  # whole-video problems (no speech, partial vision)
