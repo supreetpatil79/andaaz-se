@@ -1,0 +1,24 @@
+{
+ "clip": "gesture_before_words",
+ "split": "fixture",
+ "recipe": "gesture_before_words.recipe.json",
+ "cues": [
+  {
+   "id": "thoda",
+   "kind": "amount",
+   "answerable": true,
+   "valid_ms": [
+    9000,
+    10500
+   ],
+   "speech_ms": [
+    12000,
+    13750
+   ]
+  }
+ ],
+ "ingredients": [
+  "ghee"
+ ],
+ "contradictions": []
+}

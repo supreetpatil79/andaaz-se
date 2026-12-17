@@ -1,0 +1,307 @@
+{
+ "job_id": "gesture_before_words",
+ "title": null,
+ "excerpt": true,
+ "duration_ms": 60000,
+ "steps": [
+  {
+   "index": 1,
+   "action": "Add ghee — this much",
+   "subject": "ghee",
+   "evidence_id": "ev00",
+   "status": "linked",
+   "reason": "Gesture with the ghee at 9.0s, nearest to \"पहले थोड़ा सा घी डालो\".",
+   "clips": {
+    "see_ms": [
+     8000,
+     11000
+    ],
+    "hear_ms": [
+     11800,
+     14050
+    ]
+   }
+  }
+ ],
+ "evidence": [
+  {
+   "id": "ev00",
+   "speech": {
+    "quote": "पहले थोड़ा सा घी डालो",
+    "meaning": null,
+    "word_ids": [
+     "w0000",
+     "w0001",
+     "w0002",
+     "w0003",
+     "w0004"
+    ],
+    "interval_ms": [
+     12000,
+     13750
+    ],
+    "ref_word": "थोड़ा",
+    "ref_ms": [
+     12350,
+     12700
+    ]
+   },
+   "visual": {
+    "frame_ids": [
+     "f009000",
+     "f009500",
+     "f010000",
+     "f010500"
+    ],
+    "interval_ms": [
+     9000,
+     10500
+    ],
+    "best_frame_id": "f009000",
+    "cue": "spoon held up"
+   },
+   "same_time_frame_id": "f013000",
+   "offset_ms": -3350,
+   "quantity": {
+    "text": null,
+    "value": null,
+    "unit": null,
+    "grams": null,
+    "source": "unknown",
+    "derivation": "Said vaguely (e.g. 'thoda sa'); needs the family."
+   },
+   "score": {
+    "total": 0.9403,
+    "semantic": 1.0,
+    "visibility": 0.9,
+    "sequence": 1.0,
+    "proximity": 0.653125,
+    "margin": 0.1879
+   },
+   "uncertainty": [],
+   "conflicts": [],
+   "confirmation": {
+    "status": "none",
+    "value": null,
+    "at": null
+   },
+   "reason": "Gesture with the ghee at 9.0s, nearest to \"पहले थोड़ा सा घी डालो\"."
+  }
+ ],
+ "ingredients": [
+  {
+   "name": "ghee",
+   "quantity": {
+    "text": null,
+    "value": null,
+    "unit": null,
+    "grams": null,
+    "source": "unknown",
+    "derivation": null
+   },
+   "evidence_ids": [
+    "ev00"
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q00",
+   "evidence_id": "ev00",
+   "kind": "quantity",
+   "text_en": "How much ghee is \"पहले थोड़ा सा घी डालो\"? A spoon, a katori, or grams?",
+   "text_hi": "\"पहले थोड़ा सा घी डालो\" — कितना? चम्मच, कटोरी या ग्राम में बताइए।",
+   "frame_id": "f009000",
+   "clip_ms": [
+    9000,
+    10500
+   ]
+  }
+ ],
+ "utterances": [
+  {
+   "id": "u000",
+   "word_ids": [
+    "w0000",
+    "w0001",
+    "w0002",
+    "w0003",
+    "w0004"
+   ],
+   "start_ms": 12000,
+   "end_ms": 13750,
+   "text": "पहले थोड़ा सा घी डालो",
+   "refs": [
+    "w0001"
+   ]
+  }
+ ],
+ "words": [
+  {
+   "id": "w0000",
+   "text": "पहले",
+   "start_ms": 12000,
+   "end_ms": 12350,
+   "timing": "localised",
+   "error_ms": 400,
+   "segment_ids": [
+    "s0"
+   ]
+  },
+  {
+   "id": "w0001",
+   "text": "थोड़ा",
+   "start_ms": 12350,
+   "end_ms": 12700,
+   "timing": "localised",
+   "error_ms": 400,
+   "segment_ids": [
+    "s0"
+   ]
+  },
+  {
+   "id": "w0002",
+   "text": "सा",
+   "start_ms": 12700,
+   "end_ms": 13050,
+   "timing": "localised",
+   "error_ms": 400,
+   "segment_ids": [
+    "s0"
+   ]
+  },
+  {
+   "id": "w0003",
+   "text": "घी",
+   "start_ms": 13050,
+   "end_ms": 13400,
+   "timing": "localised",
+   "error_ms": 400,
+   "segment_ids": [
+    "s0"
+   ]
+  },
+  {
+   "id": "w0004",
+   "text": "डालो",
+   "start_ms": 13400,
+   "end_ms": 13750,
+   "timing": "localised",
+   "error_ms": 400,
+   "segment_ids": [
+    "s0"
+   ]
+  }
+ ],
+ "frames": [
+  {
+   "id": "f009000",
+   "ms": 9000,
+   "ingredients": [
+    "ghee"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "showing a spoonful of ghee",
+   "state": "spoon held up",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f009500",
+   "ms": 9500,
+   "ingredients": [
+    "ghee"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "showing a spoonful of ghee",
+   "state": "spoon held up",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f010000",
+   "ms": 10000,
+   "ingredients": [
+    "ghee"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "showing a spoonful of ghee",
+   "state": "spoon held up",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f010500",
+   "ms": 10500,
+   "ingredients": [
+    "ghee"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "showing a spoonful of ghee",
+   "state": "spoon held up",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f011000",
+   "ms": 11000,
+   "ingredients": [
+    "ghee"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "ghee melting",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f012000",
+   "ms": 12000,
+   "ingredients": [
+    "ghee"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "ghee melting",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f013000",
+   "ms": 13000,
+   "ingredients": [
+    "ghee"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "ghee melting",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  }
+ ],
+ "provenance": {
+  "pipeline_version": "fixture",
+  "media_sha256": "gesture_before_words",
+  "language": "hi",
+  "models": {},
+  "calls": [],
+  "est_cost_usd": 0.0,
+  "stages": [],
+  "latency_ms": 0
+ },
+ "notes": []
+}

@@ -1,0 +1,480 @@
+{
+ "job_id": "speech_before_action",
+ "title": null,
+ "excerpt": true,
+ "duration_ms": 60000,
+ "steps": [
+  {
+   "index": 1,
+   "action": "Add the milk when the carrots look like this",
+   "subject": "carrot",
+   "evidence_id": "ev00",
+   "status": "linked",
+   "reason": "Last clear view of the carrots before the milk went in at 21.0 s. Frames from the pour onward were excluded, even though they were closer to her words.",
+   "clips": {
+    "see_ms": [
+     17500,
+     20850
+    ],
+    "hear_ms": [
+     14800,
+     18100
+    ]
+   }
+  }
+ ],
+ "evidence": [
+  {
+   "id": "ev00",
+   "speech": {
+    "quote": "जब गाजर ऐसी हो जाए तब दूध डालना",
+    "meaning": null,
+    "word_ids": [
+     "w0000",
+     "w0001",
+     "w0002",
+     "w0003",
+     "w0004",
+     "w0005",
+     "w0006",
+     "w0007"
+    ],
+    "interval_ms": [
+     15000,
+     17800
+    ],
+    "ref_word": "ऐसी",
+    "ref_ms": [
+     15700,
+     16050
+    ]
+   },
+   "visual": {
+    "frame_ids": [
+     "f017500",
+     "f018000",
+     "f018500",
+     "f019000",
+     "f019500",
+     "f020000",
+     "f020500"
+    ],
+    "interval_ms": [
+     17500,
+     20500
+    ],
+    "best_frame_id": "f017500",
+    "cue": "darker, glossy, spoon leaves a trail"
+   },
+   "same_time_frame_id": "f016000",
+   "offset_ms": 1800,
+   "quantity": {
+    "text": null,
+    "value": null,
+    "unit": null,
+    "grams": null,
+    "source": "unknown",
+    "derivation": "No amount was said."
+   },
+   "score": {
+    "total": 0.9688,
+    "semantic": 1.0,
+    "visibility": 0.9,
+    "sequence": 1.0,
+    "proximity": 0.9375,
+    "margin": 0.1963
+   },
+   "uncertainty": [],
+   "conflicts": [],
+   "confirmation": {
+    "status": "none",
+    "value": null,
+    "at": null
+   },
+   "reason": "Last clear view of the carrots before the milk went in at 21.0 s. Frames from the pour onward were excluded, even though they were closer to her words."
+  }
+ ],
+ "ingredients": [
+  {
+   "name": "milk",
+   "quantity": {
+    "text": null,
+    "value": null,
+    "unit": null,
+    "grams": null,
+    "source": "unknown",
+    "derivation": null
+   },
+   "evidence_ids": [
+    "ev00"
+   ]
+  },
+  {
+   "name": "carrot",
+   "quantity": {
+    "text": null,
+    "value": null,
+    "unit": null,
+    "grams": null,
+    "source": "unknown",
+    "derivation": null
+   },
+   "evidence_ids": [
+    "ev00"
+   ]
+  }
+ ],
+ "questions": [],
+ "utterances": [
+  {
+   "id": "u000",
+   "word_ids": [
+    "w0000",
+    "w0001",
+    "w0002",
+    "w0003",
+    "w0004",
+    "w0005",
+    "w0006",
+    "w0007"
+   ],
+   "start_ms": 15000,
+   "end_ms": 17800,
+   "text": "जब गाजर ऐसी हो जाए तब दूध डालना",
+   "refs": [
+    "w0002"
+   ]
+  }
+ ],
+ "words": [
+  {
+   "id": "w0000",
+   "text": "जब",
+   "start_ms": 15000,
+   "end_ms": 15350,
+   "timing": "localised",
+   "error_ms": 400,
+   "segment_ids": [
+    "s0"
+   ]
+  },
+  {
+   "id": "w0001",
+   "text": "गाजर",
+   "start_ms": 15350,
+   "end_ms": 15700,
+   "timing": "localised",
+   "error_ms": 400,
+   "segment_ids": [
+    "s0"
+   ]
+  },
+  {
+   "id": "w0002",
+   "text": "ऐसी",
+   "start_ms": 15700,
+   "end_ms": 16050,
+   "timing": "localised",
+   "error_ms": 400,
+   "segment_ids": [
+    "s0"
+   ]
+  },
+  {
+   "id": "w0003",
+   "text": "हो",
+   "start_ms": 16050,
+   "end_ms": 16400,
+   "timing": "localised",
+   "error_ms": 400,
+   "segment_ids": [
+    "s0"
+   ]
+  },
+  {
+   "id": "w0004",
+   "text": "जाए",
+   "start_ms": 16400,
+   "end_ms": 16750,
+   "timing": "localised",
+   "error_ms": 400,
+   "segment_ids": [
+    "s0"
+   ]
+  },
+  {
+   "id": "w0005",
+   "text": "तब",
+   "start_ms": 16750,
+   "end_ms": 17100,
+   "timing": "localised",
+   "error_ms": 400,
+   "segment_ids": [
+    "s0"
+   ]
+  },
+  {
+   "id": "w0006",
+   "text": "दूध",
+   "start_ms": 17100,
+   "end_ms": 17450,
+   "timing": "localised",
+   "error_ms": 400,
+   "segment_ids": [
+    "s0"
+   ]
+  },
+  {
+   "id": "w0007",
+   "text": "डालना",
+   "start_ms": 17450,
+   "end_ms": 17800,
+   "timing": "localised",
+   "error_ms": 400,
+   "segment_ids": [
+    "s0"
+   ]
+  }
+ ],
+ "frames": [
+  {
+   "id": "f012000",
+   "ms": 12000,
+   "ingredients": [
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "raw orange shreds, dry",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f013000",
+   "ms": 13000,
+   "ingredients": [
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "raw orange shreds, dry",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f014000",
+   "ms": 14000,
+   "ingredients": [
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "raw orange shreds, dry",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f015000",
+   "ms": 15000,
+   "ingredients": [
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "raw orange shreds, dry",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f016000",
+   "ms": 16000,
+   "ingredients": [
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "raw orange shreds, dry",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f017500",
+   "ms": 17500,
+   "ingredients": [
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "darker, glossy, spoon leaves a trail",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f018000",
+   "ms": 18000,
+   "ingredients": [
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "darker, glossy, spoon leaves a trail",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f018500",
+   "ms": 18500,
+   "ingredients": [
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "darker, glossy, spoon leaves a trail",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f019000",
+   "ms": 19000,
+   "ingredients": [
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "darker, glossy, spoon leaves a trail",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f019500",
+   "ms": 19500,
+   "ingredients": [
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "darker, glossy, spoon leaves a trail",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f020000",
+   "ms": 20000,
+   "ingredients": [
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "darker, glossy, spoon leaves a trail",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f020500",
+   "ms": 20500,
+   "ingredients": [
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "none",
+   "state": "darker, glossy, spoon leaves a trail",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f021000",
+   "ms": 21000,
+   "ingredients": [
+    "milk",
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "pouring milk",
+   "state": "milk covering carrots",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f022000",
+   "ms": 22000,
+   "ingredients": [
+    "milk",
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "pouring milk",
+   "state": "milk covering carrots",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f023000",
+   "ms": 23000,
+   "ingredients": [
+    "milk",
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "pouring milk",
+   "state": "milk covering carrots",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  },
+  {
+   "id": "f024000",
+   "ms": 24000,
+   "ingredients": [
+    "milk",
+    "grated carrots"
+   ],
+   "utensil": null,
+   "hand_pose": null,
+   "action": "pouring milk",
+   "state": "milk covering carrots",
+   "visibility": 0.9,
+   "occluded": false,
+   "ambiguity": null
+  }
+ ],
+ "provenance": {
+  "pipeline_version": "fixture",
+  "media_sha256": "speech_before_action",
+  "language": "hi",
+  "models": {},
+  "calls": [],
+  "est_cost_usd": 0.0,
+  "stages": [],
+  "latency_ms": 0
+ },
+ "notes": []
+}

@@ -1,0 +1,25 @@
+{
+ "clip": "delayed_speech",
+ "split": "fixture",
+ "recipe": "delayed_speech.recipe.json",
+ "cues": [
+  {
+   "id": "aisi",
+   "kind": "state_before_action",
+   "answerable": true,
+   "valid_ms": [
+    17500,
+    20900
+   ],
+   "speech_ms": [
+    24000,
+    26800
+   ]
+  }
+ ],
+ "ingredients": [
+  "carrot",
+  "milk"
+ ],
+ "contradictions": []
+}
