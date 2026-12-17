@@ -135,8 +135,10 @@ def compose(utts: list[Utterance], words: list[Word], frames: list[FrameObs], ma
     for i, m in enumerate(matches):
         cue, u = m.cue, by_utt[m.cue.utterance_id]
         assert set(cue.word_ids) <= word_ids, "cue references unknown words"
+        ref = next((w for w in words if w.id == cue.ref_word_id), None)
         speech = SpeechEvidence(quote=u.text, meaning=meanings.get(u.id), word_ids=cue.word_ids,
-                                interval_ms=(u.start_ms, u.end_ms))
+                                interval_ms=(u.start_ms, u.end_ms), ref_word=ref.text if ref else None,
+                                ref_ms=cue.speech_ms if ref else None)
         visual = None
         if m.event is not None:
             assert set(m.event.frame_ids) <= frame_ids, "event references unknown frames"
@@ -161,7 +163,7 @@ def compose(utts: list[Utterance], words: list[Word], frames: list[FrameObs], ma
         for iv in (see, hear):
             assert iv is None or 0 <= iv[0] < iv[1] <= duration_ms
         evidence.append(ev)
-        steps.append(Step(index=0, action=_action_text(cue), evidence_id=ev.id, status=status,
+        steps.append(Step(index=0, action=_action_text(cue), subject=cue.ingredient, evidence_id=ev.id, status=status,
                           reason=m.reason or "", clips=Clips(see_ms=see, hear_ms=hear)))
         if (q := _question(ev, cue, m, len(questions))) is not None:
             questions.append(q)

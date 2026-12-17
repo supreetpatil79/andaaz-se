@@ -257,9 +257,10 @@ def match_state_before_action(cue: Cue, evs: list[VisualEvent], boundaries: list
         scored.append((total, parts.model_copy(update={"total": total}), e))
     m = _decide(cue, scored, anchor, evs)
     if m.event is not None and m.status == "linked":
-        m.reason = (f"Last clear view of the {cue.ingredient or 'pan'} before "
-                    f"{cue.action_ingredient or 'the next ingredient'} went in at {onset / 1000:.1f}s; "
-                    f"her words came at {cue.speech_ms[0] / 1000:.1f}s.")
+        names = {"carrot": "carrots", "nuts": "nuts"}
+        m.reason = (f"Last clear view of the {names.get(cue.ingredient or '', cue.ingredient or 'pan')} before the "
+                    f"{cue.action_ingredient or 'next ingredient'} went in at {onset / 1000:.1f} s. "
+                    f"Frames from the pour onward were excluded, even though they were closer to her words.")
     return m
 
 

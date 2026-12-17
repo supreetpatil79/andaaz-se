@@ -110,6 +110,8 @@ class SpeechEvidence(Model):
     meaning: str | None = None
     word_ids: list[str]
     interval_ms: Interval
+    ref_word: str | None = None       # the pointing word ("ऐसी", "इतना") the step hinges on
+    ref_ms: Interval | None = None    # its localised interval; offsets are measured from here
 
 
 class VisualEvidence(Model):
@@ -144,6 +146,7 @@ class Clips(Model):
 class Step(Model):
     index: int
     action: str
+    subject: str | None = None  # what to look at: the carrots in "jab gajar aisi ho jaaye"
     evidence_id: str
     status: StepStatus
     reason: str

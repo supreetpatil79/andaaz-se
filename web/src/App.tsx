@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, fmt } from './api'
+import { api } from './api'
 import { StepPlayer } from './StepPlayer'
+import { WhyStep } from './WhyStep'
 import type { Evidence, Job, Question, Recipe } from './types'
 
 const MILESTONES = [
@@ -113,7 +114,7 @@ function CookAlong({ recipe, onBack, onChange }: { recipe: Recipe; onBack: () =>
   const ev = useMemo(() => Object.fromEntries(recipe.evidence.map((e) => [e.id, e])), [recipe])
   const step = recipe.steps[i]
   const evidence = step ? ev[step.evidence_id] : null
-  const ingredient = recipe.ingredients.find((g) => g.evidence_ids.includes(step?.evidence_id ?? ''))?.name ?? null
+  const ingredient = step?.subject ?? null
   const open = recipe.questions.filter((q) => ev[q.evidence_id]?.confirmation.status === 'none')
 
   useEffect(() => {
@@ -138,6 +139,7 @@ function CookAlong({ recipe, onBack, onChange }: { recipe: Recipe; onBack: () =>
         </nav>
       </header>
 
+      {recipe.notes?.map((n) => <p key={n} className="status needs_confirmation">{n}</p>)}
       <div className="cook-body">
         {tab === 'steps' && step && evidence ? (
           <section className="step">
@@ -146,7 +148,7 @@ function CookAlong({ recipe, onBack, onChange }: { recipe: Recipe; onBack: () =>
             {evidence.speech ? <blockquote lang="hi">“{evidence.speech.quote}”</blockquote> : null}
             <StepPlayer jobId={recipe.job_id} step={step} evidence={evidence} ingredient={ingredient} />
             <Status evidence={evidence} status={step.status} reason={step.reason} />
-            <Why evidence={evidence} />
+            <WhyStep jobId={recipe.job_id} step={step} evidence={evidence} />
             <div className="pager">
               <button disabled={i === 0} onClick={() => setI(i - 1)}>Back</button>
               <button className="primary" disabled={i === recipe.steps.length - 1} onClick={() => setI(i + 1)}>Next step</button>
@@ -192,24 +194,6 @@ function Status({ evidence, status, reason }: { evidence: Evidence; status: stri
     ? `Her words and the video disagree: she seemed to say ${evidence.conflicts[0]?.speech}, but we see ${evidence.conflicts[0]?.vision}.`
     : status === 'speech_only' ? 'Said, but not clearly seen.' : reason
   return <p className={`status ${status}`}>{text} Ask the cook to confirm.</p>
-}
-
-function Why({ evidence }: { evidence: Evidence }) {
-  if (!evidence.visual || !evidence.speech) return null
-  const off = evidence.offset_ms ?? 0
-  return (
-    <details className="why">
-      <summary>Why this frame?</summary>
-      <dl>
-        <dt>She said it</dt><dd>{fmt(evidence.speech.interval_ms[0])}</dd>
-        <dt>We see it</dt><dd>{fmt(evidence.visual.interval_ms[0])}–{fmt(evidence.visual.interval_ms[1])}</dd>
-        <dt>Gap</dt><dd>{Math.abs(off / 1000).toFixed(1)} s {off < 0 ? 'before her words' : 'after her words'}</dd>
-        {evidence.visual.cue ? <><dt>Visible</dt><dd>{evidence.visual.cue}</dd></> : null}
-      </dl>
-      <p className="fine">{evidence.reason}</p>
-      {evidence.score ? <p className="fine">Match score {evidence.score.total.toFixed(2)} (a heuristic, not a probability); next different moment {evidence.score.margin.toFixed(2)} lower.</p> : null}
-    </details>
-  )
 }
 
 function Ask({ q, jobId, evidence, onDone }: { q: Question; jobId: string; evidence: Evidence; onDone: () => void }) {
