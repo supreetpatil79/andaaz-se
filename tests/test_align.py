@@ -178,3 +178,28 @@ def test_the_same_instruction_said_twice_may_share_its_moment():
     w2, u2 = say("तो मैं यहाँ पर थोड़ा सा और मैदा एड़ किया है", 54_700, uid="u001", offset=100)
     matches, _ = align.ground([u1, u2], w1 + w2, frames, DUR)
     assert [m.status for m in matches] == ["linked", "linked"]
+
+
+def test_pour_just_after_a_cut_still_anchors_the_state_before_it():
+    # The ready carrots are in one shot; the edit cuts straight to the milk pour.
+    frames = pan(17_500, 21_000, "darker, glossy, spoon leaves a trail", step=500) + pour(21_500, 25_000)
+    words, u = say(HERO, 18_000)
+    [m], _ = align.ground([u], words, frames, DUR, boundaries=[21_200])
+    assert m.status == "linked" and m.event.interval_ms[1] < 21_200 and m.anchor.interval_ms[0] >= 21_200
+
+
+def test_neighbouring_views_in_a_similar_state_are_one_moment():
+    frames = ([frame(10_000 + i * 250, ingredients=("brown paste",), action="stirring", state="thick, brown paste")
+               for i in range(12)]
+              + [frame(13_000 + i * 250, ingredients=("brown paste",), action="none", state="thick, brown")
+                 for i in range(3)]
+              + [frame(14_000 + i * 250, ingredients=("brown paste",), action="pouring brown paste") for i in range(6)])
+    from api import lexicon
+    from api.schema import FoodName
+    fs = [FoodName(source="spoken", text="मसाला", food="masala", certain=True),
+          FoodName(source="seen", text="brown paste", food="masala", certain=False),
+          FoodName(source="seen", text="pouring brown paste", food="masala", certain=True)]
+    words, u = say("तो यह मसाला तैयार है अब मैं इसे कड़ाई में डाल रही हूँ", 12_500)
+    with lexicon.using(fs):
+        [m], _ = align.ground([u], words, frames, DUR)
+    assert m.status == "linked" and m.event.interval_ms[1] < 14_000

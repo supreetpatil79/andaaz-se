@@ -197,6 +197,14 @@ class Provenance(Model):
     latency_ms: int = 0
 
 
+class FoodName(Model):
+    """A shared food name for something said or a vision label (see api/foods.py)."""
+    source: Literal["spoken", "seen"]
+    text: str
+    food: str
+    certain: bool
+
+
 class Recipe(Model):
     job_id: str
     title: str | None
@@ -211,3 +219,4 @@ class Recipe(Model):
     frames: list[FrameObs]
     provenance: Provenance
     notes: list[str] = Field(default_factory=list)  # whole-video problems (no speech, partial vision)
+    foods: list[FoodName] = Field(default_factory=list)  # open-vocabulary names used for matching

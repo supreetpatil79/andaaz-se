@@ -6,7 +6,7 @@
  "steps": [
   {
    "index": 1,
-   "action": "Add the milk when it look like this",
+   "action": "Add the milk when the kidney beans look like this",
    "subject": "kidney beans",
    "evidence_id": "ev00",
    "status": "conflict",
@@ -66,7 +66,7 @@
     {
      "kind": "ingredient",
      "speech": "kidney beans",
-     "vision": "carrot, milk"
+     "vision": "carrot"
     }
    ],
    "confirmation": {
@@ -112,8 +112,8 @@
    "id": "q00",
    "evidence_id": "ev00",
    "kind": "conflict",
-   "text_en": "It sounded like \"kidney beans\", but the video shows carrot, milk. Which was it?",
-   "text_hi": "आवाज़ में \"kidney beans\" सुनाई दिया, पर वीडियो में carrot, milk दिख रहा है। सही क्या है?",
+   "text_en": "It sounded like \"kidney beans\", but the video shows carrot. Which was it?",
+   "text_hi": "आवाज़ में \"kidney beans\" सुनाई दिया, पर वीडियो में carrot दिख रहा है। सही क्या है?",
    "frame_id": null,
    "clip_ms": null,
    "subject": null
@@ -405,5 +405,6 @@
   "stages": [],
   "latency_ms": 0
  },
- "notes": []
+ "notes": [],
+ "foods": []
 }

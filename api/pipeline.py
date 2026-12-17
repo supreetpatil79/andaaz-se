@@ -10,10 +10,10 @@ import shutil
 import time
 from pathlib import Path
 
-from . import align, bedrock, compose, media, meaning, speech, store, vision
-from .schema import FrameObs, Provenance, Recipe, StageTrace, Utterance, Word
+from . import align, bedrock, compose, foods, lexicon, media, meaning, speech, store, vision
+from .schema import FoodName, FrameObs, Provenance, Recipe, StageTrace, Utterance, Word
 
-PIPELINE_VERSION = "0.4.0"
+PIPELINE_VERSION = "0.5.4"
 log = logging.getLogger("andaaz")
 
 MILESTONES = {
@@ -97,10 +97,13 @@ def run(job_id: str) -> None:
 
         set_state(job_id, "running", "align")
         meanings = Stage(job_id, "meaning", traces).run(lambda: meaning.translate(utts, ledger))
+        names = [FoodName(**f) for f in Stage(job_id, "foods", traces).run(
+            lambda: [f.model_dump() for f in foods.normalise(utts, frames, ledger)])]
         t = time.monotonic()
-        matches, evs = align.ground(utts, words, frames, pr.duration_ms, vi["cuts"])
-        steps, evidence, ingredients, questions = compose.compose(
-            utts, words, frames, matches, evs, pr.duration_ms, vi["cuts"], meanings=meanings)
+        with lexicon.using(names):
+            matches, evs = align.ground(utts, words, frames, pr.duration_ms, vi["cuts"])
+            steps, evidence, ingredients, questions = compose.compose(
+                utts, words, frames, matches, evs, pr.duration_ms, vi["cuts"], meanings=meanings)
         traces.append(StageTrace(name="align", ms=int((time.monotonic() - t) * 1000), cached=False))
 
         notes = []
@@ -117,11 +120,11 @@ def run(job_id: str) -> None:
         recipe = Recipe(
             job_id=job_id, title=None, excerpt=True, duration_ms=pr.duration_ms, steps=steps,
             evidence=evidence, ingredients=ingredients, questions=questions, utterances=utts,
-            words=words, frames=frames, notes=notes,
+            words=words, frames=frames, notes=notes, foods=names,
             provenance=Provenance(pipeline_version=PIPELINE_VERSION, media_sha256=row["media_sha256"],
                                   language=row["language"],
                                   models={"speech": bedrock.SPEECH_MODEL, "vision": bedrock.VISION_MODEL,
-                                          "meaning": bedrock.TEXT_MODEL},
+                                          "meaning": bedrock.TEXT_MODEL, "foods": bedrock.TEXT_MODEL},
                                   calls=ledger.calls, est_cost_usd=ledger.cost(), stages=traces,
                                   latency_ms=int((time.monotonic() - started) * 1000)))
         store.stage_put(job_id, "recipe", recipe.model_dump(mode="json"))

@@ -134,6 +134,14 @@ def prf(t: Tally, kind: str) -> tuple[int, int, int]:
 
 
 def score_clip(ann: dict, recipe: dict) -> dict[str, Tally]:
+    """Score all methods with the same food names the job used, so transcript-only and
+    nearest-timestamp get the open vocabulary too."""
+    from api.schema import FoodName
+    with lexicon.using([FoodName(**f) for f in recipe.get("foods", [])]):
+        return _score_clip(ann, recipe)
+
+
+def _score_clip(ann: dict, recipe: dict) -> dict[str, Tally]:
     out = {m: Tally() for m in METHODS}
     con_truth = set(ann.get("contradictions", []))
     for cue in ann["cues"]:

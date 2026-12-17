@@ -37,7 +37,7 @@ W_SEMANTIC, W_VISIBILITY, W_SEQUENCE, W_PROXIMITY = 0.45, 0.25, 0.20, 0.10
 
 @dataclass
 class Cue:
-    kind: str                     # "state_before_action" | "amount" | "action"
+    kind: str                     # "state_before_action" | "state" | "amount" | "action"
     utterance_id: str
     word_ids: list[str]
     ref_word_id: str | None
@@ -46,10 +46,35 @@ class Cue:
     action: str | None            # spoken action kind ("daalna" -> add)
     action_ingredient: str | None # object of the action ("doodh daalna" -> milk)
     quote: str
+    also: tuple[str, ...] = ()    # further foods pointed at together ("ye adrak aur lahsun")
 
 
 def state_i_raw(norms: list[str]) -> int | None:
     return next((i for i, n in enumerate(norms) if n in lexicon.STATE_REFS or n in lexicon.AMOUNT_REFS), None)
+
+
+def _pointer(norms: list[str], ings: list[tuple[int, str]]) -> tuple[int, list[tuple[int, str]]] | None:
+    """"ye/yah" directly followed (within two words) by a food, plus foods joined to it by "and"."""
+    at = dict(ings)
+    for d, n in enumerate(norms):
+        if n not in lexicon.DEICTIC:
+            continue
+        first = next((j for j in (d + 1, d + 2) if j in at), None)
+        if first is None:
+            continue
+        foods = [(first, at[first])]
+        j = first + 1
+        while j < len(norms) and j <= first + 4:
+            if j in at:
+                foods.append((j, at[j]))
+            elif norms[j] not in AND_WORDS and not any(j == k for k, _ in ings):
+                break
+            j += 1
+        return d, foods
+    return None
+
+
+AND_WORDS = {norm(w) for w in ("और", "व", "aur", "and", ",")}
 
 
 def cues(utterances: list[Utterance], words: dict[str, Word]) -> list[Cue]:
@@ -77,7 +102,30 @@ def cues(utterances: list[Utterance], words: dict[str, Word]) -> list[Cue]:
             w = toks[idx]
             return (w.start_ms, w.end_ms)
 
-        if state_i is not None:
+        pointer = None if (state_i is not None or amount_i is not None) else _pointer(norms, ings)
+        if pointer is not None:
+            d_i, foods_at = pointer
+            food_i, pointed = foods_at[0]
+            last_i = foods_at[-1][0]
+            later = [(i, v) for i, v in verbs if i > last_i]
+            act_i, act = later[0] if later else (None, None)
+            also = tuple(n for _, n in foods_at[1:] if n != pointed)
+            if act == "add":
+                # The thing added: another food named before the verb, or the pointed food itself
+                # if she refers back to it ("yah mixture taiyar hai, ab ise daal")
+                obj = [(act_i - i, n) for i, n in ings if last_i < i < act_i and n != pointed]
+                if obj:
+                    act_ing = min(obj)[1]
+                elif any(n in lexicon.OBJECT_PRONOUNS for n in norms[last_i + 1:act_i]):
+                    act_ing = pointed
+                else:
+                    act_ing = None
+                out.append(Cue("state_before_action", u.id, u.word_ids, toks[d_i].id, speech_span(d_i),
+                               pointed, act, act_ing, u.text, also))
+            else:
+                out.append(Cue("state", u.id, u.word_ids, toks[d_i].id, speech_span(d_i),
+                               pointed, act, None, u.text, also))
+        elif state_i is not None:
             later = [(i, v) for i, v in verbs if i > state_i]
             act_i, act = later[0] if later else (None, None)
             act_ing = None
@@ -181,6 +229,14 @@ def window(cue: Cue, boundaries: list[int], duration_ms: int) -> tuple[int, int]
     return max(lo, cue.speech_ms[0] - WINDOW_MS), min(hi, cue.speech_ms[1] + WINDOW_MS)
 
 
+def anchor_window(cue: Cue, boundaries: list[int], duration_ms: int) -> tuple[int, int]:
+    """Where the action after a state may be: the cue's shot plus the next one. Videos often cut
+    from the ready bowl or pan straight to the pour, so the pour sits just after an edit."""
+    lo, hi = window(cue, boundaries, duration_ms)
+    nxt = [b for b in sorted(boundaries) if b > hi]
+    return lo, min(cue.speech_ms[1] + WINDOW_MS, nxt[0] if nxt else duration_ms)
+
+
 def _in(ev: VisualEvent, win: tuple[int, int]) -> bool:
     """Overlaps the search window. Shots are already split at edit boundaries."""
     return ev.interval_ms[1] >= win[0] and ev.interval_ms[0] <= win[1]
@@ -213,7 +269,8 @@ def _decide(cue: Cue, scored: list[tuple[float, Score, VisualEvent]], anchor: Vi
     def same_moment(a: VisualEvent, b: VisualEvent) -> bool:
         """Neighbouring events, or the same kind of action on the same food under a second apart
         (one pour split by a frame the model described differently)."""
-        if abs(order[a.id] - order[b.id]) <= 1 and a.ingredient == b.ingredient and a.state == b.state:
+        if abs(order[a.id] - order[b.id]) <= 1 and a.ingredient == b.ingredient and (
+                a.state == b.state or similar_state(a.state, b.state)):
             return True
         gap = max(a.interval_ms[0], b.interval_ms[0]) - min(a.interval_ms[1], b.interval_ms[1])
         return a.kind == b.kind and a.kind != "state" and a.ingredient == b.ingredient and gap <= 1000
@@ -234,8 +291,9 @@ def _decide(cue: Cue, scored: list[tuple[float, Score, VisualEvent]], anchor: Vi
 def match_state_before_action(cue: Cue, evs: list[VisualEvent], boundaries: list[int],
                               duration_ms: int) -> Match:
     win = window(cue, boundaries, duration_ms)
+    awin = anchor_window(cue, boundaries, duration_ms)
     want_anchor = {"add": ("pour", "add")}.get(cue.action or "", ("pour", "add"))
-    anchors = [e for e in evs if _in(e, win) and e.kind in want_anchor
+    anchors = [e for e in evs if _in(e, awin) and e.kind in want_anchor
                and (cue.action_ingredient is None or lexicon.compatible(e.ingredient, cue.action_ingredient))]
     if not anchors:
         what = cue.action_ingredient or "the next ingredient"
@@ -278,6 +336,36 @@ def match_state_before_action(cue: Cue, evs: list[VisualEvent], boundaries: list
         m.reason = (f"Last clear view of the {names.get(cue.ingredient or '', cue.ingredient or 'pan')} before the "
                     f"{cue.action_ingredient or 'next ingredient'} went in at {onset / 1000:.1f} s. "
                     f"Frames from the pour onward were excluded, even though they were closer to her words.")
+    return m
+
+
+def match_state(cue: Cue, evs: list[VisualEvent], boundaries: list[int], duration_ms: int) -> Match:
+    """"ye adrak aur lahsun": the named food as it looks when she points at it.
+
+    The food must be seen (a named or plausibly read label); nearer the pointing word is better.
+    Several views of the same food in a row are one moment, so only a different food can make
+    the choice ambiguous.
+    """
+    win = window(cue, boundaries, duration_ms)
+    wanted = [f for f in (cue.ingredient, *cue.also) if f]
+    best: dict[str, tuple[float, Score, VisualEvent]] = {}
+    for e in evs:
+        if not _in(e, win) or e.visibility < MIN_VISIBILITY or e.ingredient is None:
+            continue
+        if not any(lexicon.compatible(e.ingredient, f) for f in wanted):
+            continue
+        exact = e.ingredient in wanted
+        semantic = (1.0 if exact else 0.8) * (1.0 if e.kind in ("state", "stir") else 0.8)
+        centre = (e.interval_ms[0] + e.interval_ms[1]) // 2
+        parts = Score(total=0, semantic=semantic, visibility=e.visibility, sequence=1.0,
+                      proximity=_proximity(centre - cue.speech_ms[0]), margin=0)
+        total = _score(semantic, e.visibility, 1.0, parts.proximity)
+        if e.ingredient not in best or total > best[e.ingredient][0]:
+            best[e.ingredient] = (total, parts.model_copy(update={"total": total}), e)
+    m = _decide(cue, list(best.values()), None, evs)
+    if m.event is not None and m.status == "linked":
+        m.reason = (f"The {m.event.ingredient} as seen at {m.event.interval_ms[0] / 1000:.1f}s, "
+                    f"when she said \"{cue.quote}\".")
     return m
 
 
@@ -368,7 +456,8 @@ def ground(utterances: list[Utterance], words: list[Word], frames: list[FrameObs
     """
     by_id = {w.id: w for w in words}
     evs = events(frames, boundaries)
-    fns = {"state_before_action": match_state_before_action, "amount": match_amount, "action": match_action}
+    fns = {"state_before_action": match_state_before_action, "state": match_state, "amount": match_amount,
+           "action": match_action}
     cs = cues(utterances, by_id)
     excluded: list[set[str]] = [set() for _ in cs]
 

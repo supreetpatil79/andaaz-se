@@ -15,7 +15,7 @@ from .schema import (Clips, Conflict, Evidence, FrameObs, Ingredient, Quantity, 
                      SpeechEvidence, Step, Utterance, VisualEvent, VisualEvidence, Word)
 from .speech import norm, tokens
 
-ACTION_EN = {"add": "Add", "roast": "Roast", "stir": "Stir", "cook": "Cook", "grate": "Grate"}
+ACTION_EN = {"add": "Add", "roast": "Roast", "fry": "Fry", "stir": "Stir", "cook": "Cook", "grate": "Grate"}
 ING_HI = {"carrot": "गाजर", "milk": "दूध", "ghee": "घी", "sugar": "चीनी", "cardamom": "इलायची",
           "nuts": "मेवे", "khoya": "खोया", "water": "पानी"}
 ING_EN = {"carrot": "the carrots", "milk": "the milk", "ghee": "ghee", "sugar": "sugar",
@@ -106,23 +106,30 @@ def spoken_quantity(quote: str, ingredient: str | None, calibration: dict[str, f
 
 
 def conflicts(cue: align.Cue, match: align.Match, evs: list[VisualEvent], win: tuple[int, int],
-              frames: list[FrameObs]) -> list[Conflict]:
-    """Speech vs vision. Uses every ingredient label of every clear frame in the window."""
+              frames: list[FrameObs], mentioned: set[str] | None = None) -> list[Conflict]:
+    """Speech vs vision, on positive evidence only.
+
+    An ingredient conflict needs both: the food she named is not seen in any clear frame near
+    her words (not even as a plausible reading), and a food is clearly *named* by the vision
+    model that she has not mentioned anywhere up to that point. Not seeing something is never
+    enough: water in a side bowl, or a food just off frame, is not a contradiction.
+    """
     out: list[Conflict] = []
     clear = [f for f in frames if win[0] <= f.ms <= win[1] and f.visibility >= align.MIN_VISIBILITY and not f.occluded]
     seen = {lexicon.vision_ingredient(x) for f in clear for x in f.ingredients}
     seen |= {lexicon.action_ingredient(f.action) for f in clear}
-    seen.discard(None)
+    seen = {x for x in seen if x and not x.startswith("other:")}
+    named = {lexicon.certain_food(x) for f in clear for x in [*f.ingredients, f.action]}
+    named = {x for x in named if x and not x.startswith("other:")}
+    said = set(mentioned or set()) | ({cue.ingredient, cue.action_ingredient, *cue.also} - {None})
+    unexpected = sorted(x for x in named if not any(lexicon.compatible(x, m) for m in said))
     spoken = cue.ingredient
-    if spoken and seen and not any(lexicon.compatible(spoken, x) for x in seen if not x.startswith("other:")) \
-            and any(not x.startswith("other:") for x in seen):
-        others = sorted(i for i in seen if not i.startswith("other:"))
-        if others:
-            out.append(Conflict(kind="ingredient", speech=spoken,
-                                vision=", ".join(others)))
+    if spoken and unexpected and not any(lexicon.compatible(spoken, x) for x in seen):
+        out.append(Conflict(kind="ingredient", speech=spoken, vision=", ".join(unexpected)))
     if cue.kind == "state_before_action" and cue.action_ingredient and match.anchor is None:
-        if any(e.kind in ("pour", "add") for e in evs if align._in(e, win)):
-            added = sorted({e.ingredient or "something" for e in evs if align._in(e, win) and e.kind in ("pour", "add")})
+        added = sorted({e.ingredient for e in evs if align._in(e, win) and e.kind in ("pour", "add") and e.ingredient
+                        and lexicon.certain_food(e.action) and not any(lexicon.compatible(e.ingredient, m) for m in said)})
+        if added:
             out.append(Conflict(kind="action", speech=f"add {cue.action_ingredient}", vision=f"added {', '.join(added)}"))
     return out
 
@@ -130,14 +137,30 @@ def conflicts(cue: align.Cue, match: align.Match, evs: list[VisualEvent], win: t
 # ---------------------------------------------------------------- assembly
 
 
+def _mentioned(utts: list[Utterance]) -> set[str]:
+    """Every food she names anywhere in the video. Narration leads and lags the action, so a food
+    she names at any point is not a surprise on screen."""
+    return {n for u in utts for _, n in lexicon.find_ingredients(tokens(u.text))}
+
+
+def _en(name: str | None, default: str) -> str:
+    return ING_EN.get(name or "") or (f"the {name}" if name else default)
+
+
 def _action_text(cue: align.Cue) -> str:
     if cue.kind == "state_before_action":
-        what = ING_EN.get(cue.action_ingredient or "", "the next ingredient")
-        cond = ING_EN.get(cue.ingredient or "", "it")
+        what = _en(cue.action_ingredient, "the next ingredient")
+        cond = _en(cue.ingredient, "it")
+        if cue.action_ingredient and cue.action_ingredient == cue.ingredient:
+            return f"{ACTION_EN.get(cue.action or 'add', 'Add')} {what} once it looks like this"
         return f"{ACTION_EN.get(cue.action or 'add', 'Add')} {what} when {cond} look like this"
+    if cue.kind == "state":
+        foods = " and ".join(_en(f, "it").removeprefix("the ") for f in (cue.ingredient, *cue.also) if f)
+        verb = ACTION_EN.get(cue.action or "", "")
+        return f"{verb} the {foods} — like this".strip() if verb else f"The {foods} — like this"
     if cue.kind == "amount":
-        return f"{ACTION_EN.get(cue.action or 'add', 'Add')} {ING_EN.get(cue.ingredient or '', 'this')} — this much"
-    return f"{ACTION_EN.get(cue.action or '', 'Then')} {ING_EN.get(cue.action_ingredient or cue.ingredient or '', '')}".strip()
+        return f"{ACTION_EN.get(cue.action or 'add', 'Add')} {_en(cue.ingredient, 'this')} — this much"
+    return f"{ACTION_EN.get(cue.action or '', 'Then')} {_en(cue.action_ingredient or cue.ingredient, '')}".strip()
 
 
 def _question(ev: Evidence, cue: align.Cue, match: align.Match, status: str, idx: int) -> Question | None:
@@ -186,6 +209,7 @@ def compose(utts: list[Utterance], words: list[Word], frames: list[FrameObs], ma
     questions: list[Question] = []
     ingredients: dict[str, Ingredient] = {}
 
+    said_anywhere = _mentioned(utts)
     for i, m in enumerate(matches):
         cue, u = m.cue, by_utt[m.cue.utterance_id]
         assert set(cue.word_ids) <= word_ids, "cue references unknown words"
@@ -205,7 +229,7 @@ def compose(utts: list[Utterance], words: list[Word], frames: list[FrameObs], ma
             id=f"ev{i:02d}", speech=speech, visual=visual, same_time_frame_id=same_time,
             offset_ms=(visual.interval_ms[0] - cue.speech_ms[0]) if visual else None,
             quantity=spoken_quantity(u.text, cue.ingredient if cue.kind != "state_before_action" else cue.action_ingredient, calibration),
-            score=m.score, uncertainty=list(m.uncertainty), conflicts=conflicts(cue, m, evs, win, frames), reason=m.reason)
+            score=m.score, uncertainty=list(m.uncertainty), conflicts=conflicts(cue, m, evs, win, frames, said_anywhere), reason=m.reason)
         status = m.status
         if ev.conflicts:
             status = "conflict"

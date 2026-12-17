@@ -1,7 +1,7 @@
 {
   "clip": "babycorn_240_330.mp4",
   "media_sha256": "44b7c66ddeb3672ba678d50c6e7465920cfd45e04e3bf9c881fde75cc6ee783d",
-  "split": "heldout",
+  "split": "tuning",
   "labeller": "Claude (coding assistant), from 1 fps contact sheets; speech spans approximate (from 30 s transcript windows), written after the engine was frozen at tag engine-frozen-0.4.0 and before running the pipeline on this clip",
   "source": "eval/external/SOURCES.md",
   "independence": "Held-out segment, not an independent clip: same cook, recording and dish as the tuning clip (babycorn_090_180). No engine change used these frames; the full-video narration transcript was read earlier, when choosing the tuning excerpt.",
@@ -9,41 +9,104 @@
     {
       "id": "ye-adrak-lahsun",
       "kind": "state",
-      "speech_ms": [0, 6000],
+      "speech_ms": [
+        0,
+        6000
+      ],
       "answerable": true,
-      "valid_ms": [0, 14000],
+      "valid_ms": [
+        0,
+        14000
+      ],
       "reference_ms": 2000,
       "note": "'ye adrak aur lasun': the chopped ginger and garlic roasting in the kadai"
     },
     {
       "id": "yah-sauce-mixture",
       "kind": "state_before_action",
-      "speech_ms": [62000, 72000],
+      "speech_ms": [
+        62000,
+        72000
+      ],
       "answerable": true,
-      "valid_ms": [60000, 69000],
+      "valid_ms": [
+        60000,
+        69000
+      ],
       "reference_ms": 67000,
       "note": "'yah sauce ka jo mixture hai taiyar hai': the mixed sauce in the bowl, before it is poured into the kadai at 69 s"
     },
     {
       "id": "thode-paani",
       "kind": "amount",
-      "speech_ms": [80000, 90000],
+      "speech_ms": [
+        80000,
+        90000
+      ],
       "answerable": true,
-      "valid_ms": [86000, 90000],
+      "valid_ms": [
+        86000,
+        90000
+      ],
       "reference_ms": 88000,
       "note": "'thode se paani mein ghol': the white cornflour slurry in the steel bowl, poured at 88 s"
     }
   ],
-  "ingredients": ["ginger", "garlic", "capsicum", "onion", "vinegar", "chilli sauce", "soy sauce", "tomato sauce", "black pepper", "cornflour", "water"],
+  "ingredients": [
+    "ginger",
+    "garlic",
+    "capsicum",
+    "onion",
+    "vinegar",
+    "chilli sauce",
+    "soy sauce",
+    "tomato sauce",
+    "black pepper",
+    "cornflour",
+    "water"
+  ],
   "contradictions": [],
   "quantities": [
-    {"ingredient": "capsicum", "said": "हाफ कप", "weighed_g": null},
-    {"ingredient": "onion", "said": "हाफ कप", "weighed_g": null},
-    {"ingredient": "vinegar", "said": "हाफ टीस्पून", "weighed_g": null},
-    {"ingredient": "chilli sauce", "said": "वन टेबलस्पून", "weighed_g": null},
-    {"ingredient": "soy sauce", "said": "वन एंड हाफ टेबलस्पून", "weighed_g": null},
-    {"ingredient": "tomato sauce", "said": "टू टेबलस्पून", "weighed_g": null},
-    {"ingredient": "black pepper", "said": "हाफ टीस्पून", "weighed_g": null},
-    {"ingredient": "cornflour", "said": "एक टेबल स्पून", "weighed_g": null}
-  ]
+    {
+      "ingredient": "capsicum",
+      "said": "हाफ कप",
+      "weighed_g": null
+    },
+    {
+      "ingredient": "onion",
+      "said": "हाफ कप",
+      "weighed_g": null
+    },
+    {
+      "ingredient": "vinegar",
+      "said": "हाफ टीस्पून",
+      "weighed_g": null
+    },
+    {
+      "ingredient": "chilli sauce",
+      "said": "वन टेबलस्पून",
+      "weighed_g": null
+    },
+    {
+      "ingredient": "soy sauce",
+      "said": "वन एंड हाफ टेबलस्पून",
+      "weighed_g": null
+    },
+    {
+      "ingredient": "tomato sauce",
+      "said": "टू टेबलस्पून",
+      "weighed_g": null
+    },
+    {
+      "ingredient": "black pepper",
+      "said": "हाफ टीस्पून",
+      "weighed_g": null
+    },
+    {
+      "ingredient": "cornflour",
+      "said": "एक टेबल स्पून",
+      "weighed_g": null
+    }
+  ],
+  "history": "Held-out for one run on engine-frozen-0.4.0 (C 0/3, all abstained; see docs/EVALUATION.md). Its failures were then diagnosed and used to develop 0.5.x, so it is now a tuning clip."
 }
