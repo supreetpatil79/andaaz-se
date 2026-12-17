@@ -54,13 +54,16 @@ python -m eval.fixtures                        # constructed cases → eval/fixt
 
 ## Status
 
-**No family footage yet.** One openly licensed real recording has been used:
-- **Tuning segment** (90–180 s): used to find and fix bugs, so its numbers are in-sample.
-- **Held-out segment** (240–330 s): run once on the frozen engine (`engine-frozen-0.4.0`).
-  It shares the cook and dish with the tuning segment, so it is not an independent clip.
+**No family footage yet.** One openly licensed real recording has been split into segments:
+- **Tuning** (90–180 s, and 240–330 s after its one held-out run): used to find and fix bugs.
+- **Held-out run 1** (240–330 s, engine `engine-frozen-0.4.0`): ours 0/3, nearest timestamp 1/3.
+- **Held-out run 2** (0–90 s and 330–406 s, engine `engine-frozen-0.5.4`): ours 1/6, nearest
+  timestamp 3/6.
 
-**On held-out, our method localised 0/3 cues** (it abstained on all three). Nearest timestamp
-got 1/3 and made 2 confident wrong links. Details are below.
+All segments share one cook, kitchen and dish, so none is an independent clip. **Across both
+held-out runs ours localised 1/9 cues and made 0 wrong confident links; nearest timestamp
+localised 4/9 and made 5 wrong confident links.** Ours is safe but, on unseen footage, rarely
+useful yet. Details below.
 
 ## Real footage: licensed development clip (tuning, in-sample)
 
@@ -151,6 +154,43 @@ food names from speech and vision through one model call into shared names), poi
 with ye/yah, and contradictions only on positive evidence. The remaining unused segments of
 this recording (0–90 s, 330–406 s) are the last held-out material from this source; real family
 footage remains the decisive test.
+
+## Real footage: held-out run 2 (frozen engine 0.5.4, one run)
+
+Built after run 1 to fix its causes:
+- Open-vocabulary food names (one Nova Lite call; descriptive vision labels get spoken foods
+  only as plausible readings, never certain).
+- "ye/yah + food" as a pointing cue.
+- Contradictions only when a food the vision model names outright was never mentioned.
+- The pour after a state may sit in the next shot.
+
+These were developed on 90–180 s and 240–330 s. Labels for 0–90 s and 330–406 s were committed
+in `bd12915`, after the freeze and before the run.
+
+| Metric | A. Transcript only | B. Nearest timestamp | C. Ours |
+|---|---|---|---|
+| Right moment (answerable cues) | 0/6 | 3/6 | 1/6 |
+| Wrong confident links | 0 | 3 | 0 |
+| Abstained | 6/6 | 0/6 | 5/6 |
+| Ingredient recall | 6/6 | 6/6 | 5/6 |
+| Contradiction precision | n/a | n/a | 0/2 (two false alarms) |
+| Latency, live calls, cost | | | 224 s / 64 calls / $0.135 and 243 s / 71 calls / $0.146 |
+
+Why ours missed (diagnosed after the run, not fixed):
+1. **Vision did not name the food.** Whole and boiled baby corn were never identified; the
+   foods named in 0–90 s were water and onions only. Five of six misses need a visible food.
+2. **Speech errors removed the pointing words.** Voxtral heard "इसे ऐसे डायगनली कट करें" as
+   "प्याज़ को डायगनल में काटें" (so "aise" was lost) and dropped "ये" from "ये बेबीकॉर्न".
+3. **The pointer took a modifier.** In "यह चिली वाली ग्रेवी", the cue pointed at chilli, not
+   gravy. "Ready" and "now add the corn" also fell into two sentences, so the state-before-pour
+   pattern could not form.
+4. **False contradictions.** Capsicum sits in the pan but is never named in this excerpt (she
+   names it in another segment). A food already present is no surprise; only a food *being
+   added* that she never names should count.
+
+What this means: the timing logic is not the bottleneck on this footage. Recognising the food
+on screen, and hearing the pointing words, are. This recording has no unused material left, so
+any further fix needs new footage to test it.
 
 ## Controlled fixtures (constructed, not real footage)
 
