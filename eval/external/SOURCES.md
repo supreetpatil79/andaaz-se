@@ -14,3 +14,18 @@ Reproduce:
 curl -L -o eval/external/download/babycorn.webm "https://upload.wikimedia.org/wikipedia/commons/b/bd/Restaurant_Style_Crispy_Baby_Corn_Manchurian_Recipe_-_Indo_Chinese_Starter_-_Crispy_Chilli_Baby_Corn.webm"
 ffmpeg -ss 90 -i eval/external/download/babycorn.webm -t 90 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p -c:a aac -b:a 128k -ac 1 eval/external/babycorn_090_180.mp4
 ```
+
+## Held-out segment: babycorn_240_330.mp4
+
+Same source file. Excerpt 240–330 s, cut after the engine was frozen (tag `engine-frozen-0.4.0`):
+
+    ffmpeg -ss 240 -t 90 -i babycorn.webm -vf scale=-2:720 -c:v libx264 -preset veryfast -crf 26 -c:a aac -b:a 96k babycorn_240_330.mp4
+
+SHA-256 of the excerpt as produced here: `44b7c66ddeb3672ba678d50c6e7465920cfd45e04e3bf9c881fde75cc6ee783d`
+(re-encoding with another FFmpeg build may differ).
+
+Licence caveat: on 2026-12-17 the Commons file was in "License review needed (video)", so the
+CC BY 3.0 claim had not yet been confirmed by a Commons reviewer. Neither excerpt is redistributed.
+
+No independent, openly licensed Hindi home-cooking video was found on Wikimedia Commons
+(searched recipe terms, Category:Videos of cooking recipes, and the uploader's 9,000 files).

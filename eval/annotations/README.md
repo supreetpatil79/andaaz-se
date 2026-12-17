@@ -40,3 +40,9 @@ Clips themselves stay out of Git unless the cook has agreed to redistribution.
   there is counted as an error.
 - `split`: `tuning` (used while setting thresholds) or `heldout` (scored once, after weights freeze).
 - `sha256`: `shasum -a 256 clip.mp4`.
+
+`kind` may also be `state`: a pointing word ("ye", "yah") at something visible with no action
+anchor. It counts as a visual cue.
+
+Held-out files carry `split: "heldout"` and an `independence` note saying how independent the
+clip really is (a different segment of the same recording is not an independent clip).

@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT))
 from api import lexicon  # noqa: E402
 
 METHODS = {"A": "A. Transcript only", "B": "B. Nearest timestamp", "C": "C. Temporal grounding (ours)"}
-VISUAL_KINDS = ("state_before_action", "amount")
+VISUAL_KINDS = ("state_before_action", "amount", "state")
 
 
 @dataclass
