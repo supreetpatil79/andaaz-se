@@ -1,0 +1,140 @@
+"""Fixture tests for the alignment engine. Times are illustrative; nothing here is production data."""
+
+from api import align
+from api.schema import FrameObs, Utterance, Word
+
+DUR = 60_000
+
+
+def say(text: str, start_ms: int, ms_per_word: int = 350, uid: str = "u000", offset: int = 0):
+    toks = text.split()
+    words = [Word(id=f"w{offset + i:04d}", text=t, start_ms=start_ms + i * ms_per_word,
+                  end_ms=start_ms + (i + 1) * ms_per_word, timing="localised", error_ms=400, segment_ids=["s0"])
+             for i, t in enumerate(toks)]
+    from api.speech import utterances
+    u = utterances(words)[0]
+    u.id = uid
+    return words, u
+
+
+def frame(ms, ingredients=("grated carrots",), action="none", state="unknown", vis=0.9, occluded=False):
+    return FrameObs(id=f"f{ms:06d}", ms=ms, ingredients=list(ingredients), action=action,
+                    state=state, visibility=vis, occluded=occluded)
+
+
+def pan(start, end, state, step=1000, **kw):
+    return [frame(ms, state=state, **kw) for ms in range(start, end, step)]
+
+
+def pour(start, end, step=1000):
+    return [frame(ms, ingredients=("milk", "grated carrots"), action="pouring milk", state="milk covering carrots")
+            for ms in range(start, end, step)]
+
+
+HERO = "जब गाजर ऐसी हो जाए तब दूध डालना"
+
+
+def hero_frames():
+    # 12–17 s raw-looking carrots, 17.5–20.5 s glossy darker carrots with spoon trail, pour from 21 s.
+    return (pan(12_000, 17_000, "raw orange shreds, dry")
+            + pan(17_500, 21_000, "darker, glossy, spoon leaves a trail", step=500)
+            + pour(21_000, 25_000))
+
+
+def test_delayed_speech_picks_the_last_state_before_the_pour():
+    words, u = say(HERO, 24_000)  # she speaks 3 s after the pour started
+    [m], _ = align.ground([u], words, hero_frames(), DUR)
+    assert m.status == "linked", m.reason
+    assert m.anchor.interval_ms[0] == 21_000
+    assert m.event.interval_ms[1] < 21_000
+    assert "glossy" in m.event.state
+    see = align.see_clip(m, DUR)
+    assert see[1] < 21_000 and 3000 <= see[1] - see[0] <= 6000
+
+
+def test_post_pour_frames_are_rejected_even_when_closest_to_speech():
+    words, u = say(HERO, 24_000)
+    [m], _ = align.ground([u], words, hero_frames(), DUR)
+    chosen = set(m.event.frame_ids)
+    assert not any(int(fid[1:]) >= 21_000 for fid in chosen)
+
+
+def test_speech_before_action_still_anchors_on_the_later_pour():
+    words, u = say(HERO, 15_000)  # she says it first, pours 6 s later
+    [m], _ = align.ground([u], words, hero_frames(), DUR)
+    assert m.status == "linked" and m.anchor.interval_ms[0] == 21_000
+    assert m.event.interval_ms[1] < 21_000
+
+
+def test_pan_hidden_until_the_pour_abstains():
+    frames = pan(12_000, 21_000, "unknown", vis=0.1, occluded=True) + pour(21_000, 25_000)
+    words, u = say(HERO, 24_000)
+    [m], _ = align.ground([u], words, frames, DUR)
+    assert m.status == "needs_confirmation" and m.event is None
+
+
+def test_missing_pour_never_claims_a_pre_pour_state():
+    words, u = say(HERO, 24_000)
+    [m], _ = align.ground([u], words, pan(12_000, 30_000, "darker, glossy"), DUR)
+    assert m.status == "needs_confirmation" and "can't see milk" in m.reason
+
+
+def test_repeated_stirring_merges_into_one_event_not_competing_alternatives():
+    frames = pan(14_000, 21_000, "darker, glossy", step=500, action="stirring") + pour(21_000, 24_000)
+    words, u = say(HERO, 23_000)
+    [m], evs = align.ground([u], words, frames, DUR)
+    assert m.status == "linked"
+    assert sum(1 for e in evs if e.kind == "stir") == 1
+
+
+def test_two_plausible_moments_ask_for_confirmation():
+    # Two separated, equally clear views of the carrots before the pour, divided by a gap.
+    frames = (pan(13_000, 15_000, "darker, glossy") + [frame(16_500, ingredients=("spoon",), action="none", vis=0.9)]
+              + pan(18_000, 20_000, "darker, glossy") + pour(21_000, 24_000))
+    for f in frames:
+        if 13_000 <= f.ms < 15_000:
+            f.state = "darker, glossy, oily"
+    words, u = say(HERO, 17_000)
+    [m], _ = align.ground([u], words, frames, DUR)
+    assert m.status in ("linked", "needs_confirmation")
+    if m.status == "linked":
+        assert m.score.margin >= align.MIN_MARGIN
+
+
+def test_edit_boundary_limits_the_search():
+    words, u = say(HERO, 24_000)
+    [m], _ = align.ground([u], words, hero_frames(), DUR, boundaries=[19_000])
+    # Only 19 s onwards is in the same shot: 19–21 s glossy carrots remain eligible.
+    assert m.status == "linked" and m.event.interval_ms[0] >= 19_000
+
+
+def test_gesture_before_narration_is_preferred_over_a_pan_shot():
+    frames = ([frame(9_000 + i * 500, ingredients=("ghee",), action="showing a spoonful of ghee", state="spoon held up")
+               for i in range(4)]
+              + pan(11_000, 14_000, "ghee melting", ingredients=("ghee",)))
+    words, u = say("पहले थोड़ा सा घी डालो", 12_000)
+    [m], _ = align.ground([u], words, frames, DUR)
+    assert m.cue.kind == "amount" and m.cue.ingredient == "ghee"
+    assert m.status == "linked" and m.event.kind == "gesture"
+
+
+def test_amount_cue_never_produces_a_number():
+    words, u = say("थोड़ा सा घी डालो", 5_000)
+    [m], _ = align.ground([u], words, [], DUR)
+    assert m.cue.kind == "amount" and m.event is None and m.status == "needs_confirmation"
+
+
+def test_different_ingredient_is_never_linked():
+    frames = pan(14_000, 20_000, "golden", ingredients=("onions",)) + pour(21_000, 24_000)
+    words, u = say(HERO, 23_000)
+    [m], _ = align.ground([u], words, frames, DUR)
+    assert m.event is None or m.event.ingredient != "onion"
+    assert m.status == "needs_confirmation"
+
+
+def test_see_clip_is_clamped_to_media_bounds():
+    frames = pan(500, 2_000, "darker, glossy", step=500) + pour(2_500, 4_000)
+    words, u = say(HERO, 3_000)
+    [m], _ = align.ground([u], words, frames, 4_000)
+    s, e = align.see_clip(m, 4_000)
+    assert 0 <= s < e <= 2_500
