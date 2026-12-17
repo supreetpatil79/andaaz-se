@@ -96,7 +96,7 @@
  ],
  "ingredients": [
   {
-   "name": "milk",
+   "name": "carrot",
    "quantity": {
     "text": null,
     "value": null,
@@ -110,7 +110,7 @@
    ]
   },
   {
-   "name": "carrot",
+   "name": "milk",
    "quantity": {
     "text": null,
     "value": null,
@@ -129,21 +129,21 @@
    "id": "q00",
    "evidence_id": "ev00",
    "kind": "quantity",
-   "text_en": "How much milk did you use? A spoon, a katori, a litre, or grams?",
-   "text_hi": "दूध कितना लिया? चम्मच, कटोरी, लीटर या ग्राम में बताइए।",
+   "text_en": "How much carrots went in? Say it the way she measures: spoons, katoris, a litre, or grams.",
+   "text_hi": "गाजर कितना लिया? चम्मच, कटोरी, लीटर या ग्राम में बताइए।",
    "frame_id": "f017500",
    "clip_ms": null,
-   "subject": "milk"
+   "subject": "carrot"
   },
   {
    "id": "q01",
    "evidence_id": "ev00",
    "kind": "quantity",
-   "text_en": "How much carrots did you use? A spoon, a katori, a litre, or grams?",
-   "text_hi": "गाजर कितना लिया? चम्मच, कटोरी, लीटर या ग्राम में बताइए।",
+   "text_en": "How much milk went in? Say it the way she measures: spoons, katoris, a litre, or grams.",
+   "text_hi": "दूध कितना लिया? चम्मच, कटोरी, लीटर या ग्राम में बताइए।",
    "frame_id": "f017500",
    "clip_ms": null,
-   "subject": "carrot"
+   "subject": "milk"
   }
  ],
  "utterances": [

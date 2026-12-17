@@ -79,7 +79,7 @@
  ],
  "ingredients": [
   {
-   "name": "milk",
+   "name": "kidney beans",
    "quantity": {
     "text": null,
     "value": null,
@@ -93,7 +93,7 @@
    ]
   },
   {
-   "name": "kidney beans",
+   "name": "milk",
    "quantity": {
     "text": null,
     "value": null,
@@ -122,21 +122,21 @@
    "id": "q01",
    "evidence_id": "ev00",
    "kind": "quantity",
-   "text_en": "How much milk did you use? A spoon, a katori, a litre, or grams?",
-   "text_hi": "दूध कितना लिया? चम्मच, कटोरी, लीटर या ग्राम में बताइए।",
+   "text_en": "How much kidney beans went in? Say it the way she measures: spoons, katoris, a litre, or grams.",
+   "text_hi": "kidney beans कितना लिया? चम्मच, कटोरी, लीटर या ग्राम में बताइए।",
    "frame_id": null,
    "clip_ms": null,
-   "subject": "milk"
+   "subject": "kidney beans"
   },
   {
    "id": "q02",
    "evidence_id": "ev00",
    "kind": "quantity",
-   "text_en": "How much kidney beans did you use? A spoon, a katori, a litre, or grams?",
-   "text_hi": "kidney beans कितना लिया? चम्मच, कटोरी, लीटर या ग्राम में बताइए।",
+   "text_en": "How much milk went in? Say it the way she measures: spoons, katoris, a litre, or grams.",
+   "text_hi": "दूध कितना लिया? चम्मच, कटोरी, लीटर या ग्राम में बताइए।",
    "frame_id": null,
    "clip_ms": null,
-   "subject": "kidney beans"
+   "subject": "milk"
   }
  ],
  "utterances": [
