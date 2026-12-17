@@ -330,15 +330,70 @@ def match_action(cue: Cue, evs: list[VisualEvent], boundaries: list[int], durati
     return m
 
 
+def _same_moment(a: VisualEvent, b: VisualEvent) -> bool:
+    """One physical action, possibly split into several events by differently described frames."""
+    if a.id == b.id:
+        return True
+    gap = max(a.interval_ms[0], b.interval_ms[0]) - min(a.interval_ms[1], b.interval_ms[1])
+    return a.kind == b.kind and a.kind != "state" and a.ingredient == b.ingredient and gap <= 1000
+
+
+def _food(c: Cue) -> str | None:
+    return c.action_ingredient if c.kind == "state_before_action" else c.ingredient
+
+
+def _repeat(a: Cue, b: Cue) -> bool:
+    """The same instruction said twice ("add a little more maida" ... "I added a little more maida"):
+    both may point at the one moment."""
+    fa, fb = _food(a), _food(b)
+    return (fa is not None and fb is not None and lexicon.compatible(fa, fb)
+            and abs(a.speech_ms[0] - b.speech_ms[0]) <= REPEAT_WITHIN_MS)
+
+
+REPEAT_WITHIN_MS = 10_000
+
+
+def _closeness(m: Match) -> int:
+    return abs(m.event.interval_ms[0] - m.cue.speech_ms[0]) if m.event else 1 << 30
+
+
 def ground(utterances: list[Utterance], words: list[Word], frames: list[FrameObs],
            duration_ms: int, boundaries: list[int] | None = None) -> tuple[list[Match], list[VisualEvent]]:
+    """Match every cue, then make links exclusive: one visual moment grounds one instruction,
+    unless the two are a repeat of the same instruction about the same food.
+
+    When two other cues link the same moment, the better fit keeps it (higher score, then nearer in
+    time to its pointing word); the other is matched again without that moment and abstains if
+    nothing else fits.
+    """
     by_id = {w.id: w for w in words}
     evs = events(frames, boundaries)
-    out = []
-    for c in cues(utterances, by_id):
-        fn = {"state_before_action": match_state_before_action, "amount": match_amount,
-              "action": match_action}[c.kind]
-        out.append(fn(c, evs, boundaries or [], duration_ms))
+    fns = {"state_before_action": match_state_before_action, "amount": match_amount, "action": match_action}
+    cs = cues(utterances, by_id)
+    excluded: list[set[str]] = [set() for _ in cs]
+
+    def run(i: int) -> Match:
+        pool = [e for e in evs if e.id not in excluded[i]]
+        m = fns[cs[i].kind](cs[i], pool, boundaries or [], duration_ms)
+        if excluded[i] and m.status != "linked" and m.event is None:
+            m.uncertainty.append("moment_taken_by_another_step")
+        return m
+
+    out = [run(i) for i in range(len(cs))]
+    for _ in range(len(cs)):
+        linked = [i for i, m in enumerate(out) if m.status == "linked" and m.event is not None]
+        clash = next(((i, j) for a, i in enumerate(linked) for j in linked[a + 1:]
+                      if _same_moment(out[i].event, out[j].event) and not _repeat(out[i].cue, out[j].cue)), None)
+        if clash is None:
+            break
+        i, j = clash
+        key = lambda k: (-(out[k].score.total if out[k].score else 0), _closeness(out[k]))  # noqa: E731
+        loser = max((i, j), key=key)
+        winner = j if loser == i else i
+        excluded[loser] |= {e.id for e in evs if _same_moment(e, out[winner].event)}
+        out[loser] = run(loser)
+        if out[loser].status != "linked" and not out[loser].reason.startswith("Another"):
+            out[loser].reason = "Another instruction is a better fit for the only matching moment. " + out[loser].reason
     return out, evs
 
 

@@ -73,6 +73,7 @@ Kitchen ke Kisse by Diksha, CC BY 3.0, via Wikimedia Commons. Provenance and che
 |---|---|---|---|---|---|
 | Baseline (pipeline 0.2.0, before any change) | 0/2 (abstained on both) | n/a | 2/2 | 1.20 s | 0/6 |
 | After fixes (pipeline 0.3.2) | 2/2 | 0.45 s (n=2) | 1/2 | 1.71 s (n=2) | 6/6 (precision 6/7) |
+| Duplicate-link fix (pipeline 0.4.0, frozen for held-out) | 2/2 | 0.45 s (n=2) | 1/2 | 1.71 s (n=2) | 6/6 (precision 6/7) |
 
 The baseline's nearest-timestamp result differs between runs because the speech timeline changed.
 
@@ -88,8 +89,14 @@ What the baseline exposed, and what changed:
 | Maida cue abstained (margin 0.007) | One pour split by a frame described differently | Same action on the same food less than 1 s apart counts as one moment |
 
 Still wrong after the fixes:
-- **Duplicate link.** The "3 टेबलस्पून कॉर्नफ्लोर" sentence was also linked to the maida pour,
-  so two steps point at the same frame.
+- **Duplicate link (fixed in 0.4.0).** The cook talked for 22 s without a long pause, so
+  "3 टेबलस्पून कॉर्नफ्लोर…" (33 s) and "थोड़ा सा और … ऐड कर दें" (52 s) became one step, and the
+  33 s quote showed the 54.9 s pour. Fix:
+  - Speech now also splits at a short pause before a clause opener (तो, अगर, फिर, अब).
+  - One visual moment grounds one instruction, unless the two are a repeat of the same
+    instruction (compatible food, said within 10 s). Advice ("add a little more") followed by
+    narration ("I added a little more maida") legitimately shares the one pour.
+  - The 33 s sentence now asks the family (margin 0.09) instead of borrowing the later pour.
 - **Not visually linked.** Red chilli, mixing and frying steps were not linked (`speech_only`).
 - **One ingredient "false positive": oil.** It is used on screen at 71 s, but it was missing from
   the labels. The labels were not changed after scoring.

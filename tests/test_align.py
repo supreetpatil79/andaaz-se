@@ -149,3 +149,32 @@ def test_one_pour_split_by_a_differently_described_frame_is_not_ambiguous():
     words, u = say("तो मैं यहाँ पर थोड़ा सा और मैदा एड़ किया है", 54_000)
     [m], _ = align.ground([u], words, frames, DUR)
     assert m.status == "linked" and 53_500 <= m.event.interval_ms[0] <= 55_000  # either half of the one pour
+
+
+def test_one_moment_grounds_only_one_instruction():
+    # Two separate salt instructions 11 s apart, one visible salt pour between them: only the
+    # nearer instruction may claim it; the other asks the family.
+    pour = [frame(14_000 + i * 250, ingredients=("salt",), action="pouring salt") for i in range(4)]
+    w1, u1 = say("थोड़ा सा नमक ऐड करेंगे", 7_000, uid="u000")
+    w2, u2 = say("थोड़ा सा नमक ऐड करें", 18_000, uid="u001", offset=100)
+    matches, _ = align.ground([u1, u2], w1 + w2, pour, DUR)
+    linked = [m for m in matches if m.status == "linked"]
+    assert [m.cue.utterance_id for m in linked] == ["u001"]
+    assert matches[0].status != "linked"
+
+
+def test_two_different_moments_can_ground_two_instructions():
+    frames = ([frame(3_000 + i * 250, ingredients=("salt",), action="pouring salt") for i in range(4)]
+              + [frame(53_500 + i * 250, ingredients=("white powder",), action="pouring white powder") for i in range(4)])
+    w1, u1 = say("थोड़ा सा नमक ऐड करेंगे", 2_000, uid="u000")
+    w2, u2 = say("थोड़ा सा और मैदा एड़ किया है", 54_000, uid="u001", offset=100)
+    matches, _ = align.ground([u1, u2], w1 + w2, frames, DUR)
+    assert [m.status for m in matches] == ["linked", "linked"]
+
+
+def test_the_same_instruction_said_twice_may_share_its_moment():
+    frames = [frame(53_500 + i * 250, ingredients=("white powder",), action="pouring white powder") for i in range(6)]
+    w1, u1 = say("तो आप थोड़ा सा और मैदा इसमें ऐड कर दें", 51_800, uid="u000")
+    w2, u2 = say("तो मैं यहाँ पर थोड़ा सा और मैदा एड़ किया है", 54_700, uid="u001", offset=100)
+    matches, _ = align.ground([u1, u2], w1 + w2, frames, DUR)
+    assert [m.status for m in matches] == ["linked", "linked"]

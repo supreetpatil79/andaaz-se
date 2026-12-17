@@ -170,7 +170,11 @@ def utterances(words: list[Word], gap_ms: int = 1200) -> list[Utterance]:
         if groups:
             last = groups[-1][-1]
             ends_sentence = last.text[-1:] in {"।", ".", "?", "!"}
-            if w.start_ms - last.end_ms > gap_ms or ends_sentence:
+            gap = w.start_ms - last.end_ms
+            # A short pause before a clause opener ("to", "agar", "phir", "ab") starts a new
+            # instruction; without this a cook who never stops talking becomes one 20 s "sentence".
+            new_clause = gap >= CLAUSE_GAP_MS and norm(w.text) in CLAUSE_OPENERS
+            if gap > gap_ms or ends_sentence or new_clause:
                 groups.append([w])
                 continue
             groups[-1].append(w)
@@ -185,6 +189,8 @@ def utterances(words: list[Word], gap_ms: int = 1200) -> list[Utterance]:
 
 
 REFERENCE_WORDS = {norm(w) for w in _REFERENCE_RAW}
+CLAUSE_OPENERS = {norm(w) for w in ("तो", "अगर", "फिर", "अब", "to", "agar", "phir", "ab", "so", "then", "now")}
+CLAUSE_GAP_MS = 500
 
 
 def halves(start: int, end: int, share: float = LOCALISE_SHARE) -> tuple[tuple[int, int], tuple[int, int]]:

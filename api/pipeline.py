@@ -13,7 +13,7 @@ from pathlib import Path
 from . import align, bedrock, compose, media, meaning, speech, store, vision
 from .schema import FrameObs, Provenance, Recipe, StageTrace, Utterance, Word
 
-PIPELINE_VERSION = "0.3.2"
+PIPELINE_VERSION = "0.4.0"
 log = logging.getLogger("andaaz")
 
 MILESTONES = {

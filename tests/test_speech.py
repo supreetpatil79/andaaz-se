@@ -92,3 +92,14 @@ def test_unmatched_overlap_is_cut_at_the_middle_of_the_overlap():
     words = [t.text for t in speech.merge([a, b])]
     assert len(words) < 12 and words[0] == "एक" and words[-1] == "बारह"
     assert len(words) == len(set(words))
+
+
+def test_a_cook_who_never_pauses_long_is_split_at_clause_openers():
+    # Two segments with a 600 ms pause: under the sentence pause, but "तो" opens a new instruction.
+    words = speech.interpolate(speech.merge([seg(0, 0, 2000, "मैदा ऐड कर दें"), seg(1, 2600, 5000, "तो आप थोड़ा सा और डालें")]))
+    assert [u.text for u in speech.utterances(words)] == ["मैदा ऐड कर दें", "तो आप थोड़ा सा और डालें"]
+
+
+def test_a_short_pause_without_a_clause_opener_does_not_split():
+    words = speech.interpolate(speech.merge([seg(0, 0, 2000, "थोड़ा सा"), seg(1, 2600, 5000, "और मैदा डाला है")]))
+    assert [u.text for u in speech.utterances(words)] == ["थोड़ा सा और मैदा डाला है"]
