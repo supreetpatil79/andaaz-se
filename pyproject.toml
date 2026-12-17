@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: calls real AWS services"]
+addopts = "-m \"not live\""

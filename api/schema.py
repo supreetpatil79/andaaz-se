@@ -1,0 +1,199 @@
+"""Data contracts. Mirrored in web/src/types.ts. All times are integer milliseconds on the
+source playback timeline."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Interval = tuple[int, int]
+
+
+class Model(BaseModel):
+    model_config = {"populate_by_name": True, "extra": "forbid"}
+
+
+# ---------------------------------------------------------------- speech
+
+
+class Segment(Model):
+    id: str
+    interval_ms: Interval
+    text: str
+    provider: str
+    cached: bool = False
+
+
+class Word(Model):
+    id: str
+    text: str
+    start_ms: int
+    end_ms: int
+    timing: Literal["localised", "interpolated"]
+    error_ms: int
+    segment_ids: list[str]
+
+
+class Utterance(Model):
+    id: str
+    word_ids: list[str]
+    start_ms: int
+    end_ms: int
+    text: str
+    refs: list[str] = Field(default_factory=list)  # word ids of deictic references
+
+
+# ---------------------------------------------------------------- vision
+
+
+class FrameObs(Model):
+    id: str
+    ms: int
+    ingredients: list[str] = Field(default_factory=list)
+    utensil: str | None = None
+    hand_pose: str | None = None
+    action: str = "unknown"
+    state: str = "unknown"
+    visibility: float = 0.0
+    occluded: bool = False
+    ambiguity: str | None = None
+
+
+class VisualEvent(Model):
+    id: str
+    frame_ids: list[str]
+    interval_ms: Interval
+    best_frame_id: str
+    ingredient: str | None
+    action: str
+    state: str
+    visibility: float
+    kind: Literal["state", "pour", "add", "gesture", "stir", "other"]
+
+
+# ---------------------------------------------------------------- evidence and recipe
+
+
+class Score(Model):
+    total: float
+    semantic: float
+    visibility: float
+    sequence: float
+    proximity: float
+    margin: float
+
+
+class Quantity(Model):
+    text: str | None = None
+    value: float | None = None
+    unit: str | None = None
+    grams: float | None = None
+    source: Literal["spoken", "family", "unknown"] = "unknown"
+    derivation: str | None = None
+
+
+class Conflict(Model):
+    kind: Literal["ingredient", "action", "order"]
+    speech: str
+    vision: str
+
+
+class Confirmation(Model):
+    status: Literal["none", "family_confirmed", "family_corrected"] = "none"
+    value: str | None = None
+    at: str | None = None
+
+
+class SpeechEvidence(Model):
+    quote: str
+    meaning: str | None = None
+    word_ids: list[str]
+    interval_ms: Interval
+
+
+class VisualEvidence(Model):
+    frame_ids: list[str]
+    interval_ms: Interval
+    best_frame_id: str
+    cue: str | None = None
+
+
+class Evidence(Model):
+    id: str
+    speech: SpeechEvidence | None
+    visual: VisualEvidence | None
+    offset_ms: int | None  # visual.start − speech.start; negative = shown before said
+    quantity: Quantity = Field(default_factory=Quantity)
+    score: Score | None = None
+    uncertainty: list[str] = Field(default_factory=list)
+    conflicts: list[Conflict] = Field(default_factory=list)
+    confirmation: Confirmation = Field(default_factory=Confirmation)
+    reason: str = ""
+
+
+StepStatus = Literal["linked", "speech_only", "needs_confirmation", "conflict"]
+
+
+class Clips(Model):
+    see_ms: Interval | None = None
+    hear_ms: Interval | None = None
+
+
+class Step(Model):
+    index: int
+    action: str
+    evidence_id: str
+    status: StepStatus
+    reason: str
+    clips: Clips
+
+
+class Ingredient(Model):
+    name: str
+    quantity: Quantity
+    evidence_ids: list[str]
+
+
+class Question(Model):
+    id: str
+    evidence_id: str
+    kind: Literal["cue", "quantity", "conflict"]
+    text_en: str
+    text_hi: str
+    frame_id: str | None
+    clip_ms: Interval | None
+
+
+class Call(Model):
+    stage: str
+    provider: str
+    model: str
+    latency_ms: int
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cached: bool = False
+
+
+class Provenance(Model):
+    pipeline_version: str
+    media_sha256: str
+    language: str
+    models: dict[str, str]
+    calls: list[Call] = Field(default_factory=list)
+    est_cost_usd: float = 0.0
+
+
+class Recipe(Model):
+    job_id: str
+    title: str | None
+    excerpt: bool
+    duration_ms: int
+    steps: list[Step]
+    evidence: list[Evidence]
+    ingredients: list[Ingredient]
+    questions: list[Question]
+    utterances: list[Utterance]
+    words: list[Word]
+    frames: list[FrameObs]
+    provenance: Provenance

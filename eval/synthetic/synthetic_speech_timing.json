@@ -1,0 +1,18 @@
+{
+ "clip": "synthetic_speech_timing.mp4",
+ "kind": "synthetic (Polly voice over generated test pattern); speech-timing test only",
+ "lines": [
+  {
+   "start_ms": 2000,
+   "text": "पहले थोड़ा सा घी डालो, बस इतना।"
+  },
+  {
+   "start_ms": 11000,
+   "text": "अब गाजर को धीमी आँच पर भूनो।"
+  },
+  {
+   "start_ms": 23000,
+   "text": "जब गाजर ऐसी हो जाए, तब दूध डालना।"
+  }
+ ]
+}
