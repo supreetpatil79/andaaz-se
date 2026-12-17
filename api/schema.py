@@ -42,6 +42,7 @@ class Utterance(Model):
     end_ms: int
     text: str
     refs: list[str] = Field(default_factory=list)  # word ids of deictic references
+    alternatives: list[str] = Field(default_factory=list)  # re-transcriptions with wider context (v2)
 
 
 # ---------------------------------------------------------------- vision
@@ -58,6 +59,12 @@ class FrameObs(Model):
     visibility: float = 0.0
     occluded: bool = False
     ambiguity: str | None = None
+    # Structured observation (engine v2). All optional: older observations simply lack them.
+    object: str | None = None            # main object category and appearance, e.g. "pale yellow cylinders"
+    action_modifier: str | None = None   # e.g. "diagonal", "fine", "in a thin stream"
+    container: str | None = None         # e.g. "kadai", "steel bowl", "plate", "cutting board"
+    transition: str | None = None        # visible change of state, e.g. "thickening", "turning golden"
+    shot: int | None = None              # index of the camera shot (between scene cuts)
 
 
 class VisualEvent(Model):
@@ -94,7 +101,7 @@ class Quantity(Model):
 
 
 class Conflict(Model):
-    kind: Literal["ingredient", "action", "order"]
+    kind: Literal["ingredient", "action", "order", "omission"]  # omission: seen going in, never mentioned
     speech: str
     vision: str
 
@@ -121,6 +128,39 @@ class VisualEvidence(Model):
     cue: str | None = None
 
 
+class Channel(Model):
+    """One independent line of evidence for a candidate moment (engine v2)."""
+    name: str
+    weight: float
+    value: float | None          # None: no evidence either way (not counted against)
+    penalty: float = 0.0         # explicit conflicting evidence
+    note: str = ""
+
+
+class Candidate(Model):
+    frame_ids: list[str]
+    interval_ms: Interval
+    best_frame_id: str
+    shot: int | None = None
+    support: float                # weighted mean of available channels
+    coverage: float               # share of channel weight that had evidence
+    total: float
+    channels: list[Channel] = Field(default_factory=list)
+    search: str = "narrow"        # narrow | expanded | wide
+
+
+class Verification(Model):
+    """Second-pass check of candidate moments against the instruction. Never edits observations."""
+    model: str
+    choice: int | None            # index into Evidence.candidates, None = none of them
+    frame_ids: list[str] = Field(default_factory=list)
+    reason: str = ""
+    cached: bool = False
+
+
+Level = Literal["verified", "suggested", "unresolved"]
+
+
 class Evidence(Model):
     id: str
     speech: SpeechEvidence | None
@@ -133,9 +173,15 @@ class Evidence(Model):
     conflicts: list[Conflict] = Field(default_factory=list)
     confirmation: Confirmation = Field(default_factory=Confirmation)
     reason: str = ""
+    # Engine v2
+    level: Level | None = None                 # final, after any verification
+    level_before_verify: Level | None = None   # from the independent observations alone
+    candidates: list[Candidate] = Field(default_factory=list)  # ranked, at most three
+    verification: Verification | None = None
+    claim: Literal["ingredient", "action"] | None = None  # what the step's correctness hinges on
 
 
-StepStatus = Literal["linked", "speech_only", "needs_confirmation", "conflict"]
+StepStatus = Literal["linked", "suggested", "speech_only", "needs_confirmation", "conflict"]
 
 
 class Clips(Model):
@@ -162,12 +208,13 @@ class Ingredient(Model):
 class Question(Model):
     id: str
     evidence_id: str
-    kind: Literal["cue", "quantity", "conflict"]
+    kind: Literal["cue", "quantity", "conflict", "choose", "omission"]
     text_en: str
     text_hi: str
     frame_id: str | None
     clip_ms: Interval | None
     subject: str | None = None  # ingredient an amount question is about, when not the step's own
+    options: list[str] = Field(default_factory=list)  # frame ids to choose from (kind "choose")
 
 
 class Call(Model):
