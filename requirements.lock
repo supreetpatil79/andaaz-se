@@ -45,7 +45,6 @@ rpds-py==2026.9.1
 s3transfer==0.19.4
 sse-starlette==4.0.1
 starlette==1.10.0
-strands-agents==1.70.0
 truststore==0.10.5
 typing-inspection==0.4.5
 typing_extensions==4.16.0
