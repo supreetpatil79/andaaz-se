@@ -126,3 +126,27 @@ blockquote { margin: 0 0 16px; font-size: 1.15rem; border-left: 3px solid var(--
 .channels th { text-align: left; font-weight: 500; padding: 0.2rem 0.6rem 0.2rem 0; white-space: nowrap; }
 .channels td { padding: 0.2rem 0.6rem 0.2rem 0; }
 .channels tr.missing td:first-of-type { opacity: 0.6; font-style: italic; }
+
+/* Why this moment? */
+.moment { margin: 16px 0; }
+.moment header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.moment h3 { margin: 0; font-size: 1.05rem; }
+.gap { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--carrot); }
+.gap.guess, .gap.none { color: var(--muted); }
+.moment-pair, .zoom-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+.pane { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pane-media { padding: 0; border: 3px solid transparent; border-radius: 14px; background: none; cursor: zoom-in; overflow: hidden; display: block; }
+.pane-media video, .pane img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; border-radius: 11px; background: #eee3d3; }
+.pane.linked .pane-media, .pane.linked img { border-color: var(--carrot); }
+.pane.family .pane-media, .pane.family img { border-color: #2f7d3b; }
+.pane.guess .pane-media, .pane.guess img { border-style: dashed; border-color: var(--muted); }
+.pane figcaption { font-size: 0.9rem; }
+.pane figcaption span { display: block; color: var(--muted); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.pane .chip { align-self: flex-start; }
+.zoom { width: min(1100px, 94vw); max-height: 92vh; border: 0; border-radius: 16px; padding: 16px; }
+.zoom::backdrop { background: rgb(30 20 10 / 0.7); }
+.zoom .pane img { border: 3px solid transparent; }
+.zoom > .primary { margin-top: 12px; }
+@media (max-width: 560px) {
+  .moment-pair, .zoom-pair { grid-template-columns: 1fr; }
+}

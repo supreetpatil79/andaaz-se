@@ -16,7 +16,6 @@ const STATUS: Record<string, string> = {
   conflict: 'Her words and the video disagree',
 }
 
-const frameMs = (id: string) => Number(id.slice(1))
 
 const LEVEL: Record<string, string> = {
   verified: 'Verified',
@@ -35,12 +34,10 @@ const CHANNEL: Record<string, string> = {
   visibility: 'Clearly visible',
 }
 
-/** Everything behind one step, with the naive same-time frame next to the one we chose. */
+/** Everything behind one step: words, timing, amount, conflicts and scoring. */
 export function WhyStep({ jobId, step, evidence }: { jobId: string; step: Step; evidence: Evidence }) {
   const said = evidence.speech
   const seen = evidence.visual
-  const naive = evidence.same_time_frame_id
-  const chosen = seen?.best_frame_id ?? null
   const off = evidence.offset_ms
   const q = evidence.quantity
 
@@ -55,18 +52,6 @@ export function WhyStep({ jobId, step, evidence }: { jobId: string; step: Step; 
         </div>
       ) : null}
 
-      {naive ? (
-        <div className="compare">
-          <figure>
-            <img src={api.frame(jobId, naive)} alt={`Frame at the time of her words, ${fmt(frameMs(naive))}`} />
-            <figcaption><strong>At her words</strong> · {secs(frameMs(naive))}<span>What you'd get by matching the timestamp</span></figcaption>
-          </figure>
-          <figure className={chosen ? 'chosen' : 'none'}>
-            {chosen ? <img src={api.frame(jobId, chosen)} alt={`Frame we linked, ${fmt(frameMs(chosen))}`} /> : <div className="noframe">We did not pick a frame</div>}
-            <figcaption><strong>What she meant</strong>{chosen ? ` · ${secs(frameMs(chosen))}` : ''}<span>{chosen ? (chosen === naive ? 'Same moment as her words' : 'The moment her words point to') : STATUS[step.status]}</span></figcaption>
-          </figure>
-        </div>
-      ) : null}
 
       {!seen && evidence.level === 'suggested' && evidence.candidates?.length ? (
         <div className="cands">

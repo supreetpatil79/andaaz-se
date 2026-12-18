@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, fmt } from './api'
 import { StepPlayer } from './StepPlayer'
+import { WhyMoment } from './WhyMoment'
 import { WhyStep } from './WhyStep'
 import type { Answer, Evidence, Job, Question, Recipe } from './types'
 
@@ -173,6 +174,7 @@ function CookAlong({ recipe, answers, onBack, onChange }: { recipe: Recipe; answ
             <h2>{step.action}</h2>
             {evidence.speech ? <blockquote lang="hi">“{evidence.speech.quote}”</blockquote> : null}
             <StepPlayer jobId={recipe.job_id} step={step} evidence={evidence} ingredient={ingredient} />
+            <WhyMoment jobId={recipe.job_id} step={step} evidence={evidence} />
             <Status evidence={evidence} status={step.status} reason={step.reason} />
             {stepQuestions.length ? <button className="link ask-link" onClick={() => setTab('dadi')}>Answer this in Puchho Dadi Se →</button> : null}
             <WhyStep jobId={recipe.job_id} step={step} evidence={evidence} />
