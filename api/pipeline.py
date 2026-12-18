@@ -6,14 +6,18 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import shutil
 import time
 from pathlib import Path
 
-from . import align, bedrock, compose, foods, lexicon, media, meaning, speech, store, vision
+from . import align, bedrock, compose, engine2, foods, lexicon, media, meaning, speech, speech2, store, vision, vision2
 from .schema import FoodName, FrameObs, Provenance, Recipe, StageTrace, Utterance, Word
 
-PIPELINE_VERSION = "0.5.4"
+# ANDAAZ_ENGINE=0.5.4 runs the frozen baseline engine; anything else runs engine v2.
+ENGINE = os.environ.get("ANDAAZ_ENGINE", engine2.VERSION)
+V2 = ENGINE != "0.5.4"
+PIPELINE_VERSION = engine2.VERSION if V2 else "0.5.4"
 log = logging.getLogger("andaaz")
 
 MILESTONES = {
@@ -89,21 +93,34 @@ def run(job_id: str) -> None:
             times = vision.sample_times(pr.duration_ms, words, utts, media.scene_changes(video))
             fdir = d / "frames"
             fdir.mkdir(exist_ok=True)
-            obs, failed = vision.observe(vision.extract(video, times, fdir), ledger)
+            mod = vision2 if V2 else vision
+            obs, failed = mod.observe(vision.extract(video, times, fdir), ledger)
+            if V2:
+                vision2.assign_shots(obs, cuts)
             return {"frames": [o.model_dump() for o in obs], "failed": failed, "cuts": cuts}
 
-        vi = Stage(job_id, "vision", traces).run(do_vision)
+        vi = Stage(job_id, "vision2" if V2 else "vision", traces).run(do_vision)
         frames = [FrameObs(**f) for f in vi["frames"]]
+        if V2:
+            alts = Stage(job_id, "speech_alt", traces).run(
+                lambda: speech2.second_readings(utts, words, wav, pr.duration_ms, ledger))
+            utts = [u.model_copy(update={"alternatives": [alts[u.id]]}) if u.id in alts else u for u in utts]
 
         set_state(job_id, "running", "align")
         meanings = Stage(job_id, "meaning", traces).run(lambda: meaning.translate(utts, ledger))
         names = [FoodName(**f) for f in Stage(job_id, "foods", traces).run(
             lambda: [f.model_dump() for f in foods.normalise(utts, frames, ledger)])]
         t = time.monotonic()
-        with lexicon.using(names):
-            matches, evs = align.ground(utts, words, frames, pr.duration_ms, vi["cuts"])
-            steps, evidence, ingredients, questions = compose.compose(
-                utts, words, frames, matches, evs, pr.duration_ms, vi["cuts"], meanings=meanings)
+        if V2:
+            vdir = d / "frames"
+            steps, evidence, ingredients, questions = engine2.run(
+                utts, words, frames, pr.duration_ms, names=names, meanings=meanings,
+                verifier=engine2.bedrock_verifier(video, vdir, pr.duration_ms, ledger))
+        else:
+            with lexicon.using(names):
+                matches, evs = align.ground(utts, words, frames, pr.duration_ms, vi["cuts"])
+                steps, evidence, ingredients, questions = compose.compose(
+                    utts, words, frames, matches, evs, pr.duration_ms, vi["cuts"], meanings=meanings)
         traces.append(StageTrace(name="align", ms=int((time.monotonic() - t) * 1000), cached=False))
 
         notes = []
@@ -124,7 +141,9 @@ def run(job_id: str) -> None:
             provenance=Provenance(pipeline_version=PIPELINE_VERSION, media_sha256=row["media_sha256"],
                                   language=row["language"],
                                   models={"speech": bedrock.SPEECH_MODEL, "vision": bedrock.VISION_MODEL,
-                                          "meaning": bedrock.TEXT_MODEL, "foods": bedrock.TEXT_MODEL},
+                                          "meaning": bedrock.TEXT_MODEL, "foods": bedrock.TEXT_MODEL,
+                                          **({"verify": bedrock.VISION_MODEL, "vision_prompt": vision2.PROMPT_VERSION}
+                                             if V2 else {})},
                                   calls=ledger.calls, est_cost_usd=ledger.cost(), stages=traces,
                                   latency_ms=int((time.monotonic() - started) * 1000)))
         store.stage_put(job_id, "recipe", recipe.model_dump(mode="json"))

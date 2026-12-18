@@ -111,3 +111,18 @@ blockquote { margin: 0 0 16px; font-size: 1.15rem; border-left: 3px solid var(--
 .ask-link { margin-top: 8px; color: var(--carrot-deep); font-weight: 600; min-height: 44px; }
 .why .score { border-top: 0; margin-top: 4px; padding-top: 0; }
 .answer .fine { justify-self: end; }
+
+/* engine v2: levels and candidate moments */
+.level { font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.85em; }
+.level.verified { background: #e3f1e4; color: #1f5f2a; }
+.level.suggested { background: #fbeed3; color: #7a4b00; }
+.level.unresolved { background: #f3e1dd; color: #7d2b1d; }
+.cand-row { display: flex; gap: 0.6rem; flex-wrap: wrap; margin: 0.5rem 0; }
+.cand-row figure, .cand { margin: 0; width: 9.5rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.cand-row img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; }
+.cand { border: 2px solid transparent; background: none; padding: 0; cursor: pointer; text-align: left; font: inherit; }
+.cand:hover, .cand:focus-visible { border-color: var(--accent, #b5542b); border-radius: 10px; }
+.channels { width: 100%; border-collapse: collapse; font-size: 0.9em; margin: 0.4rem 0; }
+.channels th { text-align: left; font-weight: 500; padding: 0.2rem 0.6rem 0.2rem 0; white-space: nowrap; }
+.channels td { padding: 0.2rem 0.6rem 0.2rem 0; }
+.channels tr.missing td:first-of-type { opacity: 0.6; font-style: italic; }

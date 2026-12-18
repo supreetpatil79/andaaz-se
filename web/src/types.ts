@@ -13,9 +13,18 @@ export type Evidence = {
   conflicts: { kind: string; speech: string; vision: string }[]
   confirmation: { status: 'none' | 'family_confirmed' | 'family_corrected'; value: string | null; at: string | null }
   reason: string
+  // engine v2 (absent on 0.x recipes)
+  level?: Level | null
+  level_before_verify?: Level | null
+  candidates?: Candidate[]
+  verification?: { model: string; choice: number | null; frame_ids: string[]; reason: string; cached: boolean } | null
+  claim?: 'ingredient' | 'action' | null
 }
-export type Step = { index: number; action: string; subject: string | null; evidence_id: string; status: 'linked' | 'speech_only' | 'needs_confirmation' | 'conflict'; reason: string; clips: { see_ms: Interval | null; hear_ms: Interval | null } }
-export type Question = { id: string; evidence_id: string; subject: string | null; kind: 'cue' | 'quantity' | 'conflict'; text_en: string; text_hi: string; frame_id: string | null; clip_ms: Interval | null }
+export type Level = 'verified' | 'suggested' | 'unresolved'
+export type Channel = { name: string; weight: number; value: number | null; penalty: number; note: string }
+export type Candidate = { frame_ids: string[]; interval_ms: Interval; best_frame_id: string; shot: number | null; support: number; coverage: number; total: number; channels: Channel[]; search: string }
+export type Step = { index: number; action: string; subject: string | null; evidence_id: string; status: 'linked' | 'suggested' | 'speech_only' | 'needs_confirmation' | 'conflict'; reason: string; clips: { see_ms: Interval | null; hear_ms: Interval | null } }
+export type Question = { id: string; evidence_id: string; subject: string | null; kind: 'cue' | 'quantity' | 'conflict' | 'choose' | 'omission'; options?: string[]; text_en: string; text_hi: string; frame_id: string | null; clip_ms: Interval | null }
 export type Ingredient = { name: string; quantity: Quantity; evidence_ids: string[] }
 export type Recipe = { job_id: string; title: string | null; duration_ms: number; steps: Step[]; evidence: Evidence[]; ingredients: Ingredient[]; questions: Question[]; provenance: { est_cost_usd: number; calls: unknown[]; models: Record<string, string>; latency_ms: number; stages: { name: string; ms: number; cached: boolean }[] }; notes: string[] }
 export type Answer = { status: 'family_confirmed' | 'family_corrected'; value: string | null; at: string }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api } from './api'
+import { api, fmt } from './api'
 import { StepPlayer } from './StepPlayer'
 import { WhyStep } from './WhyStep'
 import type { Answer, Evidence, Job, Question, Recipe } from './types'
@@ -230,20 +230,33 @@ function Ask({ q, jobId, answer, onDone }: { q: Question; jobId: string; answer?
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const max = 200
-  const send = async (status: 'family_confirmed' | 'family_corrected') => {
+  const send = async (status: 'family_confirmed' | 'family_corrected', pick?: string) => {
     setBusy(true)
     setErr(null)
-    try { await api.answer(jobId, q.id, status, value.trim() || undefined); onDone() }
+    try { await api.answer(jobId, q.id, status, pick ?? (value.trim() || undefined)); onDone() }
     catch (e) { setErr((e as Error).message) }
     finally { setBusy(false) }
   }
   return (
     <article className={`ask ${answer ? 'answered' : ''}`}>
-      {q.frame_id ? <img src={api.frame(jobId, q.frame_id)} alt="The moment in question" /> : <div className="noframe">Not visible in the video</div>}
+      {q.kind === 'choose' ? null : q.frame_id ? <img src={api.frame(jobId, q.frame_id)} alt="The moment in question" /> : <div className="noframe">Not visible in the video</div>}
       <div>
         <p className="q" lang="hi">{q.text_hi}</p>
         <p className="q-en">{q.text_en}</p>
-        {answer ? <p className="status ok">Family {answer.status === 'family_confirmed' ? 'confirmed' : 'answered'}{answer.value ? `: ${answer.value}` : ''}</p> : (
+        {answer ? <p className="status ok">Family {answer.status === 'family_confirmed' ? 'confirmed' : 'answered'}{answer.value ? `: ${answer.value === 'none' ? 'none of these' : answer.value}` : ''}</p> : q.kind === 'choose' ? (
+          <>
+            <div className="cand-row">
+              {(q.options ?? []).map((fid, k) => (
+                <button key={fid} className="cand" disabled={busy} onClick={() => send('family_confirmed', fid)}>
+                  <img src={api.frame(jobId, fid)} alt={`Moment ${k + 1} at ${fmt(Number(fid.slice(1)))}`} />
+                  <span>{k + 1} · {fmt(Number(fid.slice(1)))}</span>
+                </button>
+              ))}
+            </div>
+            <button className="chip ghost" disabled={busy} onClick={() => send('family_corrected', 'none')}>None of these</button>
+            {err ? <p className="error" role="alert">{err}</p> : null}
+          </>
+        ) : (
           <>
             {q.kind === 'cue' && q.frame_id ? <button className="chip" disabled={busy} onClick={() => send('family_confirmed')}>Yes, this moment</button> : null}
             <label className="answer">
