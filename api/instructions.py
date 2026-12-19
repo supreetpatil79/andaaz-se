@@ -80,7 +80,19 @@ def _features(raw: list[str]) -> dict:
     }
 
 
-_NEGATION = {norm(x) for x in lexicon.NEGATIONS} | {"ना", "न", "na", "nhi", "don’t", "dont"}
+_NEGATION = {norm(x) for x in lexicon.NEGATIONS} | {"nhi", "don’t", "dont"}
+# "ना" / "न" is also the tag particle ("है ना?", "देखा ना"). It negates only directly before a verb.
+_PARTICLE_NEG = {norm(x) for x in ("ना", "न", "na")}
+_DAAL = {"daalna", "dalna", "daalo", "dalo", "daalein", "daalen"}
+
+
+def _negates(raw: list[str], forms: list[str]) -> bool:
+    for i, f in enumerate(forms):
+        if f in _NEGATION:
+            return True
+        if f in _PARTICLE_NEG and i + 1 < len(raw) and (lexicon2.action_of(raw[i + 1]) or forms[i + 1] in _DAAL):
+            return True
+    return False
 
 
 def _needs_wording_check(u: Utterance) -> bool:
@@ -91,9 +103,10 @@ def _needs_wording_check(u: Utterance) -> bool:
     """
     for text in (u.text, *u.alternatives):
         raw = tokens(text)
-        forms = {norm(t) for t in raw}
-        if forms & _NEGATION and (any(lexicon2.action_of(t) for t in raw)
-                                  or forms & {"daalna", "dalna", "daalo", "dalo", "daalein", "daalen"}
+        seq = [norm(t) for t in raw]
+        forms = set(seq)
+        if _negates(raw, seq) and (any(lexicon2.action_of(t) for t in raw)
+                                   or forms & _DAAL
                                   or forms & (lexicon.AMOUNT_REFS | lexicon.STATE_REFS)):
             return True
     return False
