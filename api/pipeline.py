@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from . import align, bedrock, compose, engine2, foods, lexicon, media, meaning, speech, speech2, store, vision, vision2
-from . import transitions
+from . import storage, transitions
 from .schema import FoodName, FrameObs, Provenance, Recipe, StageTrace, Utterance, Word
 
 # Version the review policy too, so old automatic decisions cannot be cache hits.
@@ -155,6 +155,11 @@ def run(job_id: str) -> None:
                                   calls=ledger.calls, est_cost_usd=ledger.cost(), stages=traces,
                                   latency_ms=int((time.monotonic() - started) * 1000)))
         store.stage_put(job_id, "recipe", recipe.model_dump(mode="json"))
+        if storage.enabled():
+            try:
+                store.stage_put(job_id, "s3", {"files": storage.upload_job(job_id, d)})
+            except Exception:  # noqa: BLE001 - media is still served from disk
+                log.exception("job %s: S3 upload failed", job_id)
         set_state(job_id, "done", "done")
         event(job_id, "done", steps=len(steps), live_calls=ledger.live_calls(), cost_usd=ledger.cost(),
               latency_ms=recipe.provenance.latency_ms)
@@ -168,6 +173,11 @@ def run(job_id: str) -> None:
 
 
 def delete(job_id: str) -> None:
+    if storage.enabled():
+        try:
+            storage.delete_job(job_id)
+        except Exception:  # noqa: BLE001 - the bucket lifecycle rule expires it anyway
+            log.exception("job %s: S3 delete failed", job_id)
     shutil.rmtree(job_dir(job_id), ignore_errors=True)
     with store.db() as c:
         for t in ("stages", "answers"):

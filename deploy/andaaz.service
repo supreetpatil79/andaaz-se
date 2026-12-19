@@ -9,7 +9,7 @@ Environment=ANDAAZ_DATA=/opt/andaaz/data
 Environment=BEDROCK_REGION=us-east-1
 Environment=MAX_DAILY_USD=2.00
 Environment=RETENTION_DAYS=2
-# Site-specific settings such as ANDAAZ_SAMPLE_JOB
+# Site-specific settings such as ANDAAZ_BUCKET and ANDAAZ_SAMPLE_JOB
 EnvironmentFile=-/opt/andaaz/env
 ExecStart=/opt/andaaz/venv/bin/uvicorn api.main:app --host 127.0.0.1 --port 8000 --proxy-headers
 Restart=always

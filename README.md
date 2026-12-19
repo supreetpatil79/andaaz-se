@@ -10,7 +10,7 @@ asks the family when it cannot tell.
 Live: https://52-203-185-65.sslip.io
 
 **Built on AWS:** Amazon Bedrock (Voxtral for Hindi speech, Nova Pro for vision and checking, Nova Lite
-for text), EC2, IAM role-based access and an Elastic IP.
+for text), Amazon S3, EC2, IAM role-based access and an Elastic IP.
 
 ## How it works
 
@@ -83,6 +83,8 @@ flowchart LR
   A -->|audio pieces| V[Bedrock: Voxtral<br/>Hindi speech]
   A -->|frames, no transcript| P[Bedrock: Nova Pro<br/>what is on screen]
   A -->|text| L[Bedrock: Nova Lite<br/>meaning, ingredients]
+  A -->|video, frames| S[(S3 private bucket<br/>2-day expiry)]
+  S -.signed links.-> U
   A --> G{Grounding engine<br/>words to moment}
   G -->|confident| R[Recipe card]
   G -->|unsure| D[Puchho Dadi Se<br/>family confirms]
@@ -108,7 +110,8 @@ flowchart LR
 [`deploy/stack.yaml`](deploy/stack.yaml) is a CloudFormation stack in `us-east-1`, next to Bedrock. It creates:
 
 - one EC2 `t3.small` running Ubuntu 24.04, with an encrypted disk and IMDSv2;
-- an IAM role limited to `bedrock:InvokeModel` and `bedrock:Converse`;
+- a private, encrypted S3 bucket for job media, deleted after 2 days by a lifecycle rule;
+- an IAM role limited to Bedrock invocation and object access under `jobs/` in that bucket;
 - a security group that opens 80 and 443, plus SSH from one address range;
 - an Elastic IP. Its output `SiteAddress` is the HTTPS hostname, from `sslip.io`.
 
@@ -122,6 +125,10 @@ aws cloudformation deploy --region us-east-1 --stack-name andaaz-se --template-f
 ```bash
 deploy/release.sh <ssh-host> <SiteAddress>
 ```
+
+Put `ANDAAZ_BUCKET=<BucketName output>` in `/opt/andaaz/env` on the instance. Finished jobs then copy their
+video and frames to S3, and the browser fetches them through signed links that last one hour. The instance
+disk stays the processing workspace. Without a bucket, media is served from disk.
 
 `ANDAAZ_SAMPLE_JOB` names a finished job shown as **See an example recipe**. That job is read-only
 and never purged. `MAX_DAILY_USD` ($2 by default) and `RETENTION_DAYS` (2 in the service file)

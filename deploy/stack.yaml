@@ -40,6 +40,30 @@ Resources:
                   - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/*
                   - !Sub arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/*
 
+        - PolicyName: media-bucket
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+                Resource: !Sub ${MediaBucket.Arn}/jobs/*
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt MediaBucket.Arn
+                Condition: { StringLike: { s3:prefix: jobs/* } }
+
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        { BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true }
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      LifecycleConfiguration:
+        Rules:
+          - { Id: expire-jobs, Status: Enabled, Prefix: jobs/, ExpirationInDays: 2 }
+
   ServerProfile:
     Type: AWS::IAM::InstanceProfile
     Properties:
@@ -86,6 +110,9 @@ Resources:
       Tags: [{ Key: Name, Value: andaaz-se }]
 
 Outputs:
+  BucketName:
+    Description: Set as ANDAAZ_BUCKET in /opt/andaaz/env
+    Value: !Ref MediaBucket
   PublicIp:
     Value: !Ref ServerAddress
   SiteAddress:
