@@ -100,3 +100,17 @@ def test_review_pipeline_skips_the_second_pass(tmp_path, monkeypatch):
     result = store.stage_get(job, "recipe")
     assert result["provenance"]["pipeline_version"] == "2.1.0"
     assert "verify" not in result["provenance"]["models"]
+
+
+def test_shared_example_is_listed_read_only_and_kept(review, monkeypatch):
+    from api import main
+    client, q = review
+    assert client.get('/sample').status_code == 404
+    monkeypatch.setattr(main, "SAMPLE_JOB", JOB)
+    assert client.get('/sample').json() == {"id": JOB}
+    assert client.get(URL).status_code == 200
+    assert client.post(URL + '/answers', json={"question_id": q.id, "status": "family_confirmed"}).status_code == 403
+    assert client.post(URL + '/retry').status_code == 403
+    assert client.delete(URL).status_code == 403
+    assert pipeline.purge_older_than(-1, keep=JOB) == 0
+    assert client.get(URL).status_code == 200
