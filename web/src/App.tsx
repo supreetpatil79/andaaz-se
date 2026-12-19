@@ -1,3 +1,4 @@
+import type React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MomentPicker } from './MomentPicker'
 import { api } from './api'
@@ -15,6 +16,13 @@ const MILESTONES = [
 ]
 
 const JOB_ID = /^[a-f0-9]{32}$/
+
+const PLACEHOLDER: Record<string, string> = {
+  quantity: 'e.g. 2 chammach, 1 katori, 500 g',
+  omission: 'e.g. yes, 1 cup — or no, it was not added',
+  conflict: 'e.g. it was milk, not water',
+  cue: 'e.g. until it turns darker and the ghee separates',
+}
 
 function Missing({ onBack }: { onBack: () => void }) {
   return (
@@ -93,6 +101,7 @@ export default function App() {
 function Choose({ onJob, error, setError }: { onJob: (id: string) => void; error: string | null; setError: (e: string | null) => void }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  const [over, setOver] = useState(false)
   const pick = async (file: File | undefined) => {
     if (!file) return
     setError(null)
@@ -107,7 +116,9 @@ function Choose({ onJob, error, setError }: { onJob: (id: string) => void; error
         <h1>What did Dadi mean by <em>“this much”</em>?</h1>
         <p className="lede">Keep her voice, the flick of her spoon and the colour of the carrots just before the milk goes in. Turn a family cooking video into a recipe you can follow.</p>
       </header>
-      <section className="card">
+      <section className={`card drop ${over ? 'over' : ''}`}
+        onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); if (!busy) void pick(e.dataTransfer.files[0]) }}>
         <p className="eyebrow">01 / Your kitchen</p>
         <h2>Start with a video</h2>
         <p>Choose a short clip with the cook speaking in Hindi. Keep the pan and hands in view.</p>
@@ -115,7 +126,7 @@ function Choose({ onJob, error, setError }: { onJob: (id: string) => void; error
           {busy ? 'Uploading…' : 'Choose MP4'}
         </button>
         <input ref={input} type="file" accept="video/mp4,video/quicktime" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
-        <p className="fine">Up to 90 seconds, 60 MB, with sound.</p>
+        <p className="fine">Or drop it here. Up to 90 seconds, 60 MB, with sound.</p>
         {error ? <p className="error" role="alert">{error}</p> : null}
         <details className="disclosure">
           <summary>What happens to the video</summary>
@@ -168,6 +179,7 @@ function CookAlong({ recipe, answers, onBack, onChange }: { recipe: Recipe; answ
   const choice = recipe.questions.find((q) => q.kind === 'choose' && q.evidence_id === step?.evidence_id)
   const stepQuestions = step ? open.filter((q) => q.evidence_id === step.evidence_id && q.kind !== 'choose') : []
   const last = i === recipe.steps.length - 1
+  const media = useMediaShape(recipe)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -181,7 +193,7 @@ function CookAlong({ recipe, answers, onBack, onChange }: { recipe: Recipe; answ
   }, [recipe.steps.length, tab])
 
   return (
-    <main className="cook">
+    <main className={`cook ${media.portrait ? 'portrait' : ''}`} style={{ '--media': media.ratio } as React.CSSProperties}>
       <header className="cook-head">
         <button className="link" onClick={onBack}>← New video</button>
         <nav className="tabs" role="tablist">
@@ -295,7 +307,7 @@ function Ask({ q, jobId, answer, onDone }: { q: Question; jobId: string; answer?
             <label className="answer">
               <span>{q.kind === 'quantity' ? 'Her amount' : 'Her answer'}</span>
               <input value={value} maxLength={max} onChange={(e) => setValue(e.target.value)}
-                placeholder={q.kind === 'quantity' ? 'e.g. 2 chammach, 1 katori, 500 g' : 'e.g. darker, and the ghee separates'} />
+                placeholder={PLACEHOLDER[q.kind] ?? PLACEHOLDER.cue} />
               <span className="fine">{value.length}/{max}</span>
             </label>
             <button className="primary" disabled={busy || !value.trim()} onClick={() => send('family_corrected')}>Save her answer</button>
@@ -305,4 +317,20 @@ function Ask({ q, jobId, answer, onDone }: { q: Question; jobId: string; answer?
       </div>
     </article>
   )
+}
+
+/** Frames keep the recording's own shape, so a phone video is not squeezed into a wide box. */
+function useMediaShape(recipe: Recipe): { ratio: string; portrait: boolean } {
+  const [shape, setShape] = useState<{ ratio: string; portrait: boolean }>({ ratio: '16 / 9', portrait: false })
+  const probe = recipe.evidence.find((e) => e.same_time_frame_id)?.same_time_frame_id ?? null
+  useEffect(() => {
+    if (!probe) return
+    const img = new Image()
+    img.onload = () => {
+      if (img.naturalWidth && img.naturalHeight)
+        setShape({ ratio: `${img.naturalWidth} / ${img.naturalHeight}`, portrait: img.naturalHeight > img.naturalWidth * 1.1 })
+    }
+    img.src = api.frame(recipe.job_id, probe)
+  }, [recipe.job_id, probe])
+  return shape
 }

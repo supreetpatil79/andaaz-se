@@ -63,7 +63,9 @@ for w in words if w is a pointing word:
     w.time = [lo, hi]; w.error = hi − lo
 ```
 
-## Grounding in 2.2.1
+## Grounding in 2.2.2
+
+2.2.2 differs from 2.2.1 only in skipping a recipe introduction ("today I'll share a … recipe") that has no action: it names the dish and is not a step.
 
 A possible prohibition in either transcript reading routes the line to family review.
 For example, “दूध मत डालना” means “do not add milk.” The original audio remains

@@ -8,7 +8,7 @@ from __future__ import annotations
 from . import compose2, ground2 as g, instructions, lexicon, lexicon2
 from .schema import Boundary, FoodName, FrameObs, Utterance, Word
 
-VERSION = "2.2.1"
+VERSION = "2.2.2"
 MIN_VISIBILITY = 0.60
 MAX_GAP_MS = 1500
 LOOKBACK_MS = 3000
@@ -88,7 +88,7 @@ def run(utts: list[Utterance], words: list[Word], frames: list[FrameObs], durati
     by_time = {f.ms: f for f in frames if 0 <= f.ms < duration_ms}
     ordered = [by_time[ms] for ms in sorted(by_time)]
     with lexicon.using(list(names or []) + lexicon2.base_names()):
-        instrs = instructions.extract(utts, words, guard_negation=True)
+        instrs = instructions.extract(utts, words, guard_negation=True, skip_intro=True)
         events = g.events(ordered)
         # Only ordinary steps use the old search. A discarded conditional result must
         # never bias the next instruction's sequence score.

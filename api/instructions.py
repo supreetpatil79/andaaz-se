@@ -20,6 +20,7 @@ NEXT_WORDS = {norm(w) for w in ("अब", "फिर", "तब", "ab", "phir", "
 OBJECT_MARKERS = {norm(w) for w in ("को", "ko")}
 PARTICIPLE = {norm(w) for w in ("हुए", "हुआ", "हुई", "hue", "huye", "hua", "hui")}
 CONDITIONAL = {norm(w) for w in ("अगर", "यदि", "agar", "if")}
+RECIPE_WORDS = {norm(w) for w in ("रेसिपी", "रेसिपीज़", "रेसिपीज", "विधि", "recipe", "recipes")}
 PLACE_MARKERS = {norm(w) for w in ("में", "मे", "पर", "पे", "mein", "me", "par", "pe")}
 
 
@@ -98,7 +99,8 @@ def _needs_wording_check(u: Utterance) -> bool:
     return False
 
 
-def extract(utts: list[Utterance], words: list[Word], *, guard_negation: bool = False) -> list[Instruction]:
+def extract(utts: list[Utterance], words: list[Word], *, guard_negation: bool = False,
+            skip_intro: bool = False) -> list[Instruction]:
     by_id = {w.id: w for w in words}
     out: list[Instruction] = []
     recent: list[tuple[int, str]] = []   # (ms, entity) most recent last
@@ -144,7 +146,9 @@ def extract(utts: list[Utterance], words: list[Word], *, guard_negation: bool = 
             mods = sorted(set(mods) | set(alt_f["mods"]))
             states |= alt_f["states"]
         conditional = any(n in CONDITIONAL for n in f["norms"][:4])
-        if not acts and pointer is None and (not states or conditional):  # "if it isn't coating well..." is not a step
+        # "today I'll share a crispy chilli baby corn recipe" names the dish; it is not a step
+        intro = skip_intro and not acts and any(n in RECIPE_WORDS for n in f["norms"])
+        if intro or (not acts and pointer is None and (not states or conditional)):  # "if it isn't coating well..." is not a step
             recent += [(u.start_ms, e.name) for e in f["ents"]]
             continue
 

@@ -71,7 +71,7 @@ open **Processing details** to show the actual recipe run in the demo.
 
 ## Review policy
 
-The default pipeline is `2.2.1`. It matches conditional cues against the observed addition
+The default pipeline is `2.2.2`. It matches conditional cues against the observed addition
 and uses the independent v2 matcher for ordinary actions. Run `.venv/bin/python -m eval.replay`
 to reproduce the [controlled comparison](eval/replay-fixtures.md) without credentials. To replay
 your already processed 2.0.1 jobs offline, run
