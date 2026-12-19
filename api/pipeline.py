@@ -12,12 +12,16 @@ import time
 from pathlib import Path
 
 from . import align, bedrock, compose, engine2, foods, lexicon, media, meaning, speech, speech2, store, vision, vision2
+from . import transitions
 from .schema import FoodName, FrameObs, Provenance, Recipe, StageTrace, Utterance, Word
 
-# ANDAAZ_ENGINE=0.5.4 runs the frozen baseline engine; anything else runs engine v2.
-ENGINE = os.environ.get("ANDAAZ_ENGINE", engine2.VERSION)
+# Version the review policy too, so old automatic decisions cannot be cache hits.
+REVIEW_VERSION = "2.1.0"
+ENGINE = os.environ.get("ANDAAZ_ENGINE", transitions.VERSION)
+if ENGINE not in ("0.5.4", engine2.VERSION, REVIEW_VERSION, transitions.VERSION):
+    raise ValueError(f"Unsupported ANDAAZ_ENGINE: {ENGINE}")
 V2 = ENGINE != "0.5.4"
-PIPELINE_VERSION = engine2.VERSION if V2 else "0.5.4"
+PIPELINE_VERSION = ENGINE
 log = logging.getLogger("andaaz")
 
 MILESTONES = {
@@ -111,11 +115,15 @@ def run(job_id: str) -> None:
         names = [FoodName(**f) for f in Stage(job_id, "foods", traces).run(
             lambda: [f.model_dump() for f in foods.normalise(utts, frames, ledger)])]
         t = time.monotonic()
-        if V2:
-            vdir = d / "frames"
+        if ENGINE == transitions.VERSION:
+            steps, evidence, ingredients, questions = transitions.run(
+                utts, words, frames, pr.duration_ms, names=names, meanings=meanings)
+        elif V2:
+            # The original second pass remains available for reproducing method D.
+            verifier = (engine2.bedrock_verifier(video, d / "frames", pr.duration_ms, ledger)
+                        if ENGINE == engine2.VERSION else None)
             steps, evidence, ingredients, questions = engine2.run(
-                utts, words, frames, pr.duration_ms, names=names, meanings=meanings,
-                verifier=engine2.bedrock_verifier(video, vdir, pr.duration_ms, ledger))
+                utts, words, frames, pr.duration_ms, names=names, meanings=meanings, verifier=verifier)
         else:
             with lexicon.using(names):
                 matches, evs = align.ground(utts, words, frames, pr.duration_ms, vi["cuts"])
@@ -142,8 +150,8 @@ def run(job_id: str) -> None:
                                   language=row["language"],
                                   models={"speech": bedrock.SPEECH_MODEL, "vision": bedrock.VISION_MODEL,
                                           "meaning": bedrock.TEXT_MODEL, "foods": bedrock.TEXT_MODEL,
-                                          **({"verify": bedrock.VISION_MODEL, "vision_prompt": vision2.PROMPT_VERSION}
-                                             if V2 else {})},
+                                          **({"vision_prompt": vision2.PROMPT_VERSION} if V2 else {}),
+                                          **({"verify": bedrock.VISION_MODEL} if ENGINE == engine2.VERSION else {})},
                                   calls=ledger.calls, est_cost_usd=ledger.cost(), stages=traces,
                                   latency_ms=int((time.monotonic() - started) * 1000)))
         store.stage_put(job_id, "recipe", recipe.model_dump(mode="json"))

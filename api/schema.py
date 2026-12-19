@@ -161,7 +161,14 @@ class Verification(Model):
 Level = Literal["verified", "suggested", "unresolved"]
 
 
+class Boundary(Model):
+    frame_id: str
+    ms: int
+    action: str
+
+
 class Evidence(Model):
+    boundary: Boundary | None = None
     id: str
     speech: SpeechEvidence | None
     visual: VisualEvidence | None
@@ -214,6 +221,7 @@ class Question(Model):
     frame_id: str | None
     clip_ms: Interval | None
     subject: str | None = None  # ingredient an amount question is about, when not the step's own
+    review_frames: list[str] = Field(default_factory=list)
     options: list[str] = Field(default_factory=list)  # frame ids to choose from (kind "choose")
 
 

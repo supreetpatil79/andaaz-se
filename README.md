@@ -3,7 +3,7 @@
 Turn a short video of someone in your family cooking into a recipe that keeps their way of doing it.
 
 When a cook says *"jab gajar aisi ho jaaye, tab doodh daalna"* ("when the carrots look like this,
-add the milk"), the words alone are useless: "like this" lives in the video, often seconds away
+add the milk"), the visual clue lives in the video, often seconds away
 from the words. Andaaz Se finds the moment she meant, shows it, plays her voice separately, and
 asks the family when it cannot tell.
 
@@ -16,25 +16,32 @@ asks the family when it cannot tell.
 2. **Visual observations.** Frames are sampled at 1 fps, and at 4 fps around reference words and
    visible changes. Amazon Nova Pro describes each frame (ingredient, action, visible state,
    visibility) **without seeing the transcript**.
-3. **Temporal grounding** ([`api/align.py`](api/align.py), deterministic, no model calls).
+3. **Temporal grounding** ([`api/transitions.py`](api/transitions.py) and [`api/ground2.py`](api/ground2.py)).
    - For "when it looks like this, add milk", the milk pour is found independently. Only states
      before it are eligible, however close later frames are to the words.
-   - Hard exclusions: frames after the action, occluded frames, other ingredients, edit
-     boundaries.
-   - Remaining candidates are scored and the engine abstains when the evidence is weak or
-     ambiguous.
+   - **Why this moment?** compares the nearest sampled frame at the spoken reference with the
+     selected cooking frame. The gap measures time between the two stills. The replay may start
+     earlier to give context. Tap a photo to inspect it and switch views with the arrow keys.
+     The first observed addition appears below. A camera cut at the addition needs family review.
+   - Strong matches link automatically. For ambiguous steps, inspect up to three frames in
+     **Cook along** or **Puchho Dadi Se**. Choose **Use this moment** or **None of these**.
+     **Find another frame** searches the sampled timeline. **Change choice** revises a saved answer. The original model decision stays in the evidence.
 4. **Evidence and questions.** Every step keeps its quote, both intervals, their offset, how any
    quantity was obtained, and why it was or wasn't linked.
    - When speech and video disagree, the step is flagged instead of overwritten.
    - *Puchho Dadi Se* turns open points into questions with the frame attached. Family answers
      update the recipe, and the original evidence stays.
 5. **Quantities.** An amount is spoken, family-confirmed or unknown. Grams are computed only from
-   a family-calibrated utensil and a cited density, never estimated from an image.
+   a family-calibrated utensil and a cited density. Calibration is a library option only. The UI
+   keeps family measurements in the words the cook entered.
+6. **Keep a copy.** Open **Recipe card** for the whole excerpt and choose **Print / Save PDF**.
+   Check the printable copy for private images and captions before sharing it. **Processing details**
+   shows the run’s actual Bedrock requests and cache hits and stays out of the printed copy.
 
 ## Run locally
 
 Requirements: Python 3.12, Node 20+, ffmpeg/ffprobe, and AWS credentials with Bedrock access in
-`us-east-1` to `mistral.voxtral-small-24b-2507` and `amazon.nova-pro-v1`.
+`us-east-1` to `mistral.voxtral-small-24b-2507`, `us.amazon.nova-pro-v1:0` and `us.amazon.nova-lite-v1:0`.
 
 ```bash
 make setup
@@ -46,11 +53,41 @@ Configuration is read from the environment; see [`.env.example`](.env.example).
 
 | Command | What it does |
 |---|---|
-| `make test` | Unit tests (no network) and a web build |
-| `make live` | Live AWS checks (a few cents) |
+| `make test` | Python tests (no network) and a web build |
+| `node --experimental-strip-types --test web/tests/comparison.test.mjs` | Offline frame comparison tests (Node 22.6+) |
+| `make live VIDEO="/path/to/clip.mp4"` | Billable Bedrock access check with an approved video |
 | `python -m eval.score eval/annotations/*.json` | Score processed clips against hand labels |
 | `python -m eval.fixtures` | Score the constructed test cases (no AWS) |
 | `make clean` | Delete every local job, frame, audio file and cached model output |
+
+### Checking AWS access
+
+Use a clip with permission for AWS processing and clear speech near the beginning.
+The optional live check sends up to six seconds of audio, one resized still and the
+transcript to Bedrock. It bypasses the model cache, respects spending limits and
+checks for a structured response from each model. A pass establishes that the
+three APIs responded. Measure recipe quality separately. Use a fresh upload and
+open **Processing details** to show the actual recipe run in the demo.
+
+## Review policy
+
+The default pipeline is `2.2.1`. It matches conditional cues against the observed addition
+and uses the independent v2 matcher for ordinary actions. Run `.venv/bin/python -m eval.replay`
+to reproduce the [controlled comparison](eval/replay-fixtures.md) without credentials. To replay
+your already processed 2.0.1 jobs offline, run
+`.venv/bin/python -m eval.replay --version 2.0.1 eval/annotations/*.json`.
+The media hashes must have matching completed jobs in the local database. Keep private clips
+and job databases out of Git.
+
+`ANDAAZ_ENGINE=2.1.0 make dev-api` runs the independent v2 matcher (method C) without the
+second model pass. The [development report](docs/ENGINE_V2.md) records two wrong links among
+three promotions from that pass. The family can now resolve suggestions directly while cooking.
+This change has its own cache key. It does not rescore old jobs or change historical reports.
+
+For the original comparison, start the API with `ANDAAZ_ENGINE=2.0.1 make dev-api`
+(method D) or `ANDAAZ_ENGINE=0.5.4 make dev-api` (baseline). Use the original versions for
+the four-way ablation. Restart the API after changing versions. Retry interrupted jobs with
+their original version, or upload the video again to start with the current version.
 
 ## API
 
@@ -59,7 +96,7 @@ Configuration is read from the environment; see [`.env.example`](.env.example).
 | `POST` | `/jobs` | Upload an MP4 (≤ 90 s, ≤ 60 MB, with audio). Identical uploads reuse the result. |
 | `GET` | `/jobs/{id}` | State, current milestone, and the recipe when done |
 | `POST` | `/jobs/{id}/retry` | Resume a failed or interrupted job from its last finished stage |
-| `POST` | `/jobs/{id}/confirmations` | Store a family answer for one evidence record |
+| `POST` | `/jobs/{id}/answers` | Store a family answer for one evidence record |
 | `GET` | `/jobs/{id}/video`, `/jobs/{id}/frames/{frame}` | Media for playback (Range supported) |
 | `DELETE` | `/jobs/{id}` | Delete the job and all its files |
 
@@ -73,8 +110,8 @@ Configuration is read from the environment; see [`.env.example`](.env.example).
 
 ## Limits
 
-- Tested on synthetic clips; see [docs/EVALUATION.md](docs/EVALUATION.md) for what has and
-  hasn't been measured.
+- The v2 comparison uses four segments of one development video. No independent family-video
+  accuracy result is available. See [the comparison](docs/ENGINE_V2.md).
 - Speech timing is at phrase level (about 1–2 s), not word-accurate.
 - Hindi and Hinglish only, and a small kitchen vocabulary
   ([`api/lexicon.py`](api/lexicon.py)). Unlisted ingredients stay unknown.

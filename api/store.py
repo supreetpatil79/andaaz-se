@@ -7,6 +7,7 @@ import os
 import sqlite3
 import threading
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -58,13 +59,30 @@ def db():
             conn.close()
 
 
+_bypass = ContextVar("bypass_model_cache", default=False)
+
+
+@contextmanager
+def uncached():
+    """Keep a live check out of the model cache without bypassing spend accounting."""
+    token = _bypass.set(True)
+    try:
+        yield
+    finally:
+        _bypass.reset(token)
+
+
 def cache_get(key: str) -> dict | None:
+    if _bypass.get():
+        return None
     with db() as c:
         row = c.execute("select value from cache where key = ?", (key,)).fetchone()
     return json.loads(row["value"]) if row else None
 
 
 def cache_put(key: str, value: dict) -> None:
+    if _bypass.get():
+        return
     with db() as c:
         c.execute("insert or replace into cache(key, value) values (?, ?)", (key, json.dumps(value, ensure_ascii=False)))
 

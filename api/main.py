@@ -9,6 +9,7 @@ import shutil
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -24,7 +25,13 @@ ORIGINS = os.environ.get("WEB_ORIGINS", "http://localhost:5173,http://127.0.0.1:
 _ID = re.compile(r"^[a-f0-9]{32}$")
 _FRAME = re.compile(r"^f\d{6}$")
 
-app = FastAPI(title="Andaaz Se", version=pipeline.PIPELINE_VERSION)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    recover()
+    yield
+
+
+app = FastAPI(title="Andaaz Se", version=pipeline.PIPELINE_VERSION, lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST", "DELETE"],
                    allow_headers=["content-type"])
 worker = ThreadPoolExecutor(max_workers=1)
@@ -44,7 +51,6 @@ def _job(job_id: str):
 RETENTION_DAYS = int(os.environ.get("RETENTION_DAYS", "7"))
 
 
-@app.on_event("startup")
 def recover() -> None:
     with store.db() as c:
         c.execute("update jobs set state = 'interrupted', updated_at = ? where state in ('queued','running')",
@@ -109,8 +115,11 @@ def get_job(job_id: str):
         with store.db() as c:
             answers = {r["question_id"]: dict(r) for r in c.execute("select * from answers where job_id = ?", (job_id,))}
         v1 = recipe.provenance.pipeline_version.startswith("0.")
-        (compose if v1 else compose2).apply_answers(recipe.evidence, recipe.steps, recipe.ingredients,
-                                                    recipe.questions, answers)
+        if v1:
+            compose.apply_answers(recipe.evidence, recipe.steps, recipe.ingredients, recipe.questions, answers)
+        else:
+            compose2.apply_answers(recipe.evidence, recipe.steps, recipe.ingredients, recipe.questions,
+                                   answers, duration_ms=recipe.duration_ms)
         out["recipe"] = recipe.model_dump(mode="json")
         out["answers"] = {k: {"status": v["status"], "value": v["value"], "at": v["at"]} for k, v in answers.items()}
     return out
@@ -119,6 +128,8 @@ def get_job(job_id: str):
 @app.post("/jobs/{job_id}/retry", status_code=202)
 def retry(job_id: str):
     row = _job(job_id)
+    if row["pipeline_key"] != pipeline.PIPELINE_VERSION:
+        raise HTTPException(409, "This job used a different engine. Choose the video again to start a new job.")
     if row["state"] not in ("failed", "interrupted"):
         raise HTTPException(409, "Only failed or interrupted jobs can be retried.")
     pipeline.set_state(job_id, "queued")
@@ -140,10 +151,19 @@ def answer(job_id: str, body: AnswerIn):
     if q is None:
         raise HTTPException(404, "No such question.")
     value = (body.value or "").strip()[:200] or None
+    if value is None and (body.status == "family_corrected" or q["kind"] in ("conflict", "omission")
+                          or (q["kind"] == "cue" and not q.get("frame_id"))):
+        raise HTTPException(422, "Please provide the cook's answer.")
     if q["kind"] == "quantity" and value is None:
         raise HTTPException(422, "Please write the amount.")
-    if q["kind"] == "choose" and value != "none" and value not in (q.get("options") or []):
-        raise HTTPException(422, "Pick one of the offered moments.")
+    if q["kind"] == "cue" and q.get("review_frames") and body.status == "family_confirmed":
+        if value not in q["review_frames"]:
+            raise HTTPException(422, "Pick a frame from the available video.")
+    if q["kind"] == "choose":
+        if value != "none" and value not in (q.get("options") or []) + (q.get("review_frames") or []):
+            raise HTTPException(422, "Pick one of the offered moments.")
+        if (value == "none") != (body.status == "family_corrected"):
+            raise HTTPException(422, "Confirm a moment or decline all of them.")
     with store.db() as c:
         c.execute("insert or replace into answers values (?,?,?,?,?)",
                   (job_id, body.question_id, body.status, value, store.now()))

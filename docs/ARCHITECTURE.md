@@ -1,18 +1,30 @@
 # Architecture
 
-## Overview
+## How a cooking video becomes a recipe
 
-```
-Browser (React + Vite + TS)            FastAPI on 127.0.0.1             Amazon Bedrock (us-east-1)
- choose → processing → cook along  ──▶  /jobs  /jobs/{id}  …        ┌─▶ Voxtral Small 24B  (speech → text)
- "Why this step?"  Puchho Dadi Se       single worker thread         ├─▶ Nova Pro           (frame observations)
-                                        SQLite: jobs, stages,        └─▶ Nova Lite          (English rendering, display only)
-                                        model cache, spend
-                                        data/jobs/<id>/ media, frames
+```mermaid
+flowchart TD
+    A["Local video"] --> B["Speech windows"]
+    A --> C["Sampled frames"]
+    B --> D["Voxtral transcript"]
+    C --> E["Nova Pro observations"]
+    D --> F["Instructions and shared food names"]
+    E --> F
+    F --> G{"State before an addition?"}
+    G -->|Yes| H["Locate addition and trace backward"]
+    G -->|No| I["Rank action candidates"]
+    H --> J{"Evidence sufficient?"}
+    I --> J
+    J -->|Yes| K["Source clip"]
+    J -->|No| L["Family review"]
+    K --> M["Cook along and print"]
+    L --> M
 ```
 
-There is one process and one worker, and media stays local. Only audio pieces and resized
-frames leave the machine.
+FastAPI runs one worker. SQLite stores the original model results, job stages, answers and usage.
+The app processes the video locally. Bedrock receives audio segments, resized frames and text.
+Nova Pro observes frames without the transcript. Nova Lite translates utterances and helps map
+observed and spoken food names into a shared vocabulary. Family edits are applied at read time.
 
 ## Pipeline
 
@@ -21,10 +33,10 @@ frames leave the machine.
 | probe | `media.probe` | — | Duration ≤ 90 s, size ≤ 60 MB, video and audio streams present |
 | audio | `media.extract_audio` | — | One continuous 16 kHz mono WAV on the source timeline |
 | speech | `speech.build_timeline` | Voxtral, per segment and per localisation slice | Words with times and error bounds, utterances, pointing words |
-| vision | `vision.sample_times`, `vision.observe` | Nova Pro, ≤ 8 frames per call | One observation per frame, made without the transcript |
-| meaning | `meaning.translate` | Nova Lite, 1 call | English rendering per utterance (never used for decisions) |
-| align | `align.ground` | — | Cues, visual events, a match or an abstention per cue |
-| compose | `compose.compose` | — | Evidence records, steps, ingredients, questions, conflicts |
+| vision | `vision.sample_times`, `vision2.observe` | Nova Pro, ≤ 8 frames per call | One observation per frame, made without the transcript |
+| meaning | `meaning.translate` | Nova Lite, batched | English rendering per utterance (never used for decisions) |
+| align | `transitions.run` | — | Cues, visual events, a match or an abstention per cue |
+| compose | `compose2.compose` | — | Evidence records, steps, ingredients, questions, conflicts |
 
 - Each stage's output is stored per job, so a retry resumes after the last finished stage.
 - Model calls are cached by a hash of model, prompt and input bytes, so a partly finished stage
@@ -51,39 +63,38 @@ for w in words if w is a pointing word:
     w.time = [lo, hi]; w.error = hi − lo
 ```
 
-## Temporal grounding (`api/align.py`)
+## Grounding in 2.2.1
 
-Pure functions, with no I/O or model calls; this is the part covered by most of the tests.
+A possible prohibition in either transcript reading routes the line to family review.
+For example, “दूध मत डालना” means “do not add milk.” The original audio remains
+available. The step has no inferred action, quantity or visual match. Compound
+conditions may also trigger review. This cannot recover a negation missing from
+both readings.
 
-```
-events = merge adjacent frames with the same action kind, ingredient, occlusion,
-         similar visible state, and no edit boundary between them
+The instruction parser routes each step to one of two matchers. Ordinary actions use the
+[multi-signal search](ENGINE_V2.md) with second-pass promotion disabled. Conditional cues
+such as “when it looks like this, add milk” are evaluated by an explicit sequence check.
 
-for cue in cues(utterances):          # state_before_action | amount | action
-  window = [cue.start − 8s, cue.end + 8s] ∩ current shot
+1. Assemble events from deduplicated, time-ordered observations. Find additions overlapping the
+   window from 10 seconds before the spoken reference to 20 seconds after. Exclude known different
+   moving ingredients. Missing or multiple plausible additions leave the cue unresolved.
+2. Walk backward from the first observed addition for at most three seconds. Stop at an intervening
+   addition, a shot change within the preceding view, a gap over 1.5 seconds, an occlusion or
+   visibility below 0.60. The last frame of the final continuous event supplies the visible state.
+3. Automatic linking requires two named observations of the subject and two clear observations
+   naming the moving ingredient. Require a visible final state, agreement with any explicit state,
+   the same shot and unambiguous boundary frames. A cross-cut pair can be proposed for review.
+   The v2 similarity score is diagnostic here. It does not decide this sequence check.
+4. Use the first observed addition as the exclusive clip boundary. The real pour can begin between
+   samples. The app displays sampled times rather than estimating a precise physical onset.
+5. Families can inspect up to three suggestions or browse recorded observations. The server validates
+   frame IDs against the job and the permitted interval. A family pick keeps the original engine
+   level and has no invented ranking score. If a conditional step has no usable boundary, request a
+   text clarification instead of guessing a timestamp.
 
-  state_before_action ("jab gajar aisi ho jaaye, tab doodh daalna"):
-    anchor = pour/add event of the action's ingredient in window, nearest to the words
-    if none: abstain("can't see the milk going in")
-    candidates = state/stir events in window where
-        end < anchor.start                        # never after the action
-        and visibility ≥ 0.3 and not a pour/gesture
-        and ingredient compatible with the words
-    score = 0.45·semantic + 0.25·visibility + 0.20·sequence + 0.10·proximity
-        sequence = 0.3 if a later, different state or another addition sits
-                   between the candidate and the anchor, else 1.0
-  amount ("thoda sa ghee"):
-    candidates = events in window, gestures preferred, ingredient compatible
-  action ("bhuno"):
-    candidates = matching action kinds in window; none → speech_only
-
-  choose top; margin = top − best *distinct* alternative
-             (neighbouring events with the same ingredient and state are one moment)
-  if top < 0.65 or margin < 0.10: needs_confirmation
-```
-
-Speech is never assumed to coincide with the action. The anchor is found independently, so the
-same answer comes out whether she speaks before or after the pour.
+These parameters are engineering heuristics. Repeated model observations can share errors.
+[Replay results](../eval/replay-fixtures.md) use synthetic fixtures. No new real-footage accuracy
+claim is supported by this test.
 
 ## Evidence record
 
@@ -95,7 +106,8 @@ Each step points to one `Evidence` record (`api/schema.py`):
 | visual | Event frame ids, interval, best frame, the visible state |
 | same_time_frame_id | Frame nearest the pointing word: what a same-time match would show |
 | offset_ms | Visual start minus pointing-word start |
-| score | Total, its four parts, and the margin |
+| boundary | First observed addition frame, action label and time, if available |
+| score and candidates | Ranked diagnostics, individual evidence channels and score margin |
 | quantity | Text, value, unit, grams, source (`spoken` / `family` / `unknown`), derivation |
 | conflicts, confirmation, uncertainty, reason | |
 
@@ -137,7 +149,7 @@ code and clamped to the media.
   correctness; the score only orders what is left.
 - **Local-first.** No cloud deployment is required to judge the core claim, and private footage
   stays on the user's machine.
-- **No S3.** Audio pieces are sent inline to Bedrock, so nothing persists in the cloud.
+- **No S3.** The app sends audio inline to Bedrock. The app creates no S3 objects. Check the AWS account’s logging and retention settings separately.
 
 ## Limits
 

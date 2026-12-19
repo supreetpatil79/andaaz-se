@@ -10,6 +10,6 @@ dev-web:
 test:
 	$(PY) -m pytest -q && npm --prefix web run build
 live:
-	$(PY) -m pytest -q -m live
+	$(PY) -m api.live_check
 clean:  ## delete every local job, frame, audio file and cached model output
 	rm -rf data
