@@ -17,6 +17,7 @@ export const api = {
     f.append('language', 'hi')
     return fetch(`${BASE}/jobs`, { method: 'POST', body: f }).then(ok<{ id: string }>)
   },
+  sample: () => fetch(`${BASE}/sample`).then((r) => (r.ok ? r.json() as Promise<{ id: string }> : null)).catch(() => null),
   job: (id: string, signal?: AbortSignal) => fetch(`${BASE}/jobs/${id}`, { signal }).then(ok<Job>),
   retry: (id: string) => fetch(`${BASE}/jobs/${id}/retry`, { method: 'POST' }).then(ok<Job>),
   answer: (id: string, question_id: string, status: 'family_confirmed' | 'family_corrected', value?: string) =>

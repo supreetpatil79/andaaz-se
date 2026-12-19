@@ -40,6 +40,7 @@ button.primary:not(:disabled):hover { background: var(--carrot-deep); }
 button.link { border: 0; background: none; padding: 0; color: var(--muted); }
 .chip { background: var(--ink); color: var(--ivory); border-color: var(--ink); font-weight: 600; }
 .chip.ghost { background: var(--paper); color: var(--ink); border-color: var(--ink); }
+.chip.ghost.try { margin-left: 10px; }
 .chip.on { background: var(--carrot); border-color: var(--carrot); color: #fff; }
 
 .card { background: var(--paper); border: 1px solid var(--line); border-radius: 20px; padding: 24px; }
