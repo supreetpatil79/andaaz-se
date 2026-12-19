@@ -130,7 +130,7 @@ function Choose({ onJob, error, setError }: { onJob: (id: string) => void; error
         {error ? <p className="error" role="alert">{error}</p> : null}
         <details className="disclosure">
           <summary>What happens to the video</summary>
-          <p>The video stays on this computer. Amazon Bedrock receives audio excerpts, resized frames and text for transcription, visual analysis, translation and ingredient matching. The default endpoint is in the US. Nothing is published. Use a recording the cook has agreed to share for processing.</p>
+          <p>The video is kept only on the Andaaz Se server and deleted automatically after a few days. Amazon Bedrock receives audio excerpts, resized frames and text for transcription, visual analysis, translation and ingredient matching. The default endpoint is in the US. Nothing is published. Use a recording the cook has agreed to share for processing.</p>
         </details>
       </section>
       <ol className="guide">

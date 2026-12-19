@@ -7,6 +7,8 @@ add the milk"), the visual clue lives in the video, often seconds away
 from the words. Andaaz Se finds the moment she meant, shows it, plays her voice separately, and
 asks the family when it cannot tell.
 
+Live: https://52-203-185-65.sslip.io
+
 ## How it works
 
 1. **Speech timeline.** One continuous 16 kHz audio track is split into overlapping pieces around
@@ -69,6 +71,28 @@ checks for a structured response from each model. A pass establishes that the
 three APIs responded. Measure recipe quality separately. Use a fresh upload and
 open **Processing details** to show the actual recipe run in the demo.
 
+## Deploy on AWS
+
+The live site runs on one EC2 `t3.small` (Ubuntu 24.04, `us-east-1`, next to Bedrock):
+
+- **Caddy** serves the web build, proxies `/api/*` to the API and gets a Let's Encrypt certificate.
+- **FastAPI under systemd** runs the pipeline. It uses ffmpeg and SQLite on the instance disk.
+- **An IAM instance role** allows only `bedrock:InvokeModel` and `bedrock:Converse`, so there are no keys on the server.
+- **An Elastic IP** gives a stable address. The hostname comes from `sslip.io`.
+
+To set it up:
+
+1. Launch the instance with `deploy/bootstrap.sh` as user data.
+2. Open ports 80 and 443.
+3. Release from a clean checkout:
+
+```bash
+deploy/release.sh <ssh-host> <site-address>
+```
+
+A public upload can spend Bedrock credit, so the daily cap (`MAX_DAILY_USD`, $2 by default) is
+the main control. The service file keeps jobs for 2 days (`RETENTION_DAYS`).
+
 ## Review policy
 
 The default pipeline is `2.2.2`. It matches conditional cues against the observed addition
@@ -102,7 +126,8 @@ their original version, or upload the video again to start with the current vers
 
 ## Data and privacy
 
-- The video stays on the machine running the API.
+- The video stays on the machine running the API: your computer, or the EC2 instance for the
+  live site, where jobs are deleted after `RETENTION_DAYS`.
 - Audio pieces and resized frames are sent to Amazon Bedrock in `us-east-1`. The account's plan
   does not allow Bedrock in `ap-south-1`.
 - Nothing is published.

@@ -1,0 +1,16 @@
+[Unit]
+Description=Andaaz Se API
+After=network-online.target
+
+[Service]
+User=andaaz
+WorkingDirectory=/opt/andaaz/app
+Environment=ANDAAZ_DATA=/opt/andaaz/data
+Environment=BEDROCK_REGION=us-east-1
+Environment=MAX_DAILY_USD=2.00
+Environment=RETENTION_DAYS=2
+ExecStart=/opt/andaaz/venv/bin/uvicorn api.main:app --host 127.0.0.1 --port 8000 --proxy-headers
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
