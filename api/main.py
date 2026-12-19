@@ -71,6 +71,7 @@ async def create_job(request: Request, video: UploadFile = File(...), language: 
     length = int(request.headers.get("content-length") or 0)
     if length > media.MAX_BYTES + 1_000_000:
         raise HTTPException(413, "The video is larger than 60 MB.")
+    pipeline.purge_older_than(RETENTION_DAYS)  # a long-running server never restarts to purge
     job_id = uuid.uuid4().hex
     d = pipeline.job_dir(job_id)
     d.mkdir(parents=True)
