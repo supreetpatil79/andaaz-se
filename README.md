@@ -10,7 +10,7 @@ asks the family when it cannot tell.
 Live: https://52-203-185-65.sslip.io
 
 **Built on AWS:** Amazon Bedrock (Voxtral for Hindi speech, Nova Pro for vision and checking, Nova Lite
-for text), EC2, IAM role-based access and an Elastic IP.
+for text), Amazon S3, EC2, IAM role-based access and an Elastic IP.
 
 ## How it works
 
@@ -80,7 +80,11 @@ The live site runs on one EC2 `t3.small` (Ubuntu 24.04, `us-east-1`, next to Bed
 
 - **Caddy** serves the web build, proxies `/api/*` to the API and gets a Let's Encrypt certificate.
 - **FastAPI under systemd** runs the pipeline. It uses ffmpeg and SQLite on the instance disk.
-- **An IAM instance role** allows only `bedrock:InvokeModel` and `bedrock:Converse`, so there are no keys on the server.
+- **Amazon S3** stores each finished job's video and frames in a private, encrypted bucket.
+  - The browser plays them through signed links that last one hour.
+  - A lifecycle rule deletes them after 2 days.
+  - The instance disk is only the processing workspace. Set `ANDAAZ_BUCKET` to enable this; without it, media is served from disk.
+- **An IAM instance role** allows only Bedrock invocation and object access under `jobs/` in that bucket, so there are no keys on the server.
 - **An Elastic IP** gives a stable address. The hostname comes from `sslip.io`.
 
 To set it up:

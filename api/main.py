@@ -14,10 +14,10 @@ from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from pydantic import BaseModel
 
-from . import compose, compose2, media, pipeline, store
+from . import compose, compose2, media, pipeline, storage, store
 from .schema import Recipe
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -171,13 +171,21 @@ def answer(job_id: str, body: AnswerIn):
     return {"ok": True}
 
 
+def _media(job_id: str, rel: str, media_type: str, missing: str):
+    """Serve from S3 through a signed link when the job was copied there, else from disk."""
+    if storage.enabled() and rel in (store.stage_get(job_id, "s3") or {}).get("files", []):
+        return RedirectResponse(storage.signed_url(job_id, rel), status_code=307,
+                                headers={"Cache-Control": "private, max-age=600"})
+    path = pipeline.job_dir(job_id) / rel
+    if not path.exists():
+        raise HTTPException(404, missing)
+    return FileResponse(path, media_type=media_type)  # Starlette serves Range requests
+
+
 @app.get("/jobs/{job_id}/video")
 def video(job_id: str):
     _job(job_id)
-    path = pipeline.job_dir(job_id) / "input.mp4"
-    if not path.exists():
-        raise HTTPException(404, "Video deleted.")
-    return FileResponse(path, media_type="video/mp4")  # Starlette serves Range requests
+    return _media(job_id, "input.mp4", "video/mp4", "Video deleted.")
 
 
 @app.get("/jobs/{job_id}/frames/{frame_id}")
@@ -185,10 +193,7 @@ def frame(job_id: str, frame_id: str):
     _job(job_id)
     if not _FRAME.match(frame_id):
         raise HTTPException(404, "No such frame.")
-    path = pipeline.job_dir(job_id) / "frames" / f"{frame_id}.jpg"
-    if not path.exists():
-        raise HTTPException(404, "No such frame.")
-    return FileResponse(path, media_type="image/jpeg")
+    return _media(job_id, f"frames/{frame_id}.jpg", "image/jpeg", "No such frame.")
 
 
 @app.delete("/jobs/{job_id}", status_code=204)

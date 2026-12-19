@@ -9,6 +9,7 @@ Environment=ANDAAZ_DATA=/opt/andaaz/data
 Environment=BEDROCK_REGION=us-east-1
 Environment=MAX_DAILY_USD=2.00
 Environment=RETENTION_DAYS=2
+Environment=ANDAAZ_BUCKET=andaaz-se-media-375575272261
 ExecStart=/opt/andaaz/venv/bin/uvicorn api.main:app --host 127.0.0.1 --port 8000 --proxy-headers
 Restart=always
 
