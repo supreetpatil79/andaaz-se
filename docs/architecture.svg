@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6f6256"/>
+    </marker>
+    <style>
+      .serif { font-family: Fraunces, Georgia, 'Times New Roman', serif; }
+      .sans { font-family: Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif; }
+      .box { fill: #fffdf8; stroke: #e8dccb; stroke-width: 2; }
+      .group { fill: none; stroke-width: 3; }
+      .h { font-size: 30px; font-weight: 600; fill: #2a211b; }
+      .s { font-size: 22px; fill: #6f6256; }
+      .tag { font-size: 20px; font-weight: 700; letter-spacing: 2px; }
+      .edge { stroke: #6f6256; stroke-width: 3; fill: none; marker-end: url(#a); }
+      .lbl { font-size: 20px; fill: #6f6256; }
+    </style>
+  </defs>
+
+  <rect width="1920" height="1080" fill="#fbf6ec"/>
+
+  <text x="80" y="110" class="serif" font-size="64" font-weight="600" fill="#2a211b">Built on AWS</text>
+  <text x="80" y="158" class="sans" font-size="26" fill="#6f6256">How a family cooking video becomes a recipe card · us-east-1</text>
+
+  <!-- Family -->
+  <rect x="80" y="230" width="270" height="230" rx="22" class="box"/>
+  <text x="110" y="290" class="sans h">Family</text>
+  <text x="110" y="328" class="sans s">phone or laptop</text>
+  <text x="110" y="380" class="sans s">uploads a 90 s</text>
+  <text x="110" y="410" class="sans s">cooking video</text>
+
+  <!-- EC2 -->
+  <rect x="440" y="210" width="640" height="640" rx="28" class="group" stroke="#d9591c"/>
+  <text x="470" y="252" class="sans tag" fill="#a8400f">AMAZON EC2 · t3.small</text>
+
+  <rect x="480" y="280" width="560" height="100" rx="18" class="box"/>
+  <text x="510" y="324" class="sans h">Caddy</text>
+  <text x="510" y="358" class="sans s">HTTPS (Let's Encrypt), serves the web app</text>
+
+  <rect x="480" y="420" width="560" height="100" rx="18" class="box"/>
+  <text x="510" y="464" class="sans h">FastAPI pipeline</text>
+  <text x="510" y="498" class="sans s">ffmpeg audio pieces and frames, SQLite</text>
+
+  <rect x="480" y="560" width="560" height="100" rx="18" fill="#2a211b"/>
+  <text x="510" y="604" class="sans h" style="fill:#fffdf8">Grounding engine</text>
+  <text x="510" y="638" class="sans s" style="fill:#e8dccb">links "aisi", "itna" to the moment meant</text>
+
+  <rect x="480" y="720" width="260" height="90" rx="18" fill="#e7efe3" stroke="#3f6b3a" stroke-width="2"/>
+  <text x="505" y="760" class="sans" font-size="24" font-weight="600" fill="#3f6b3a">Sure</text>
+  <text x="505" y="792" class="sans s">→ recipe card</text>
+  <rect x="780" y="720" width="260" height="90" rx="18" fill="#fdf0d2" stroke="#e3a72f" stroke-width="2"/>
+  <text x="805" y="760" class="sans" font-size="24" font-weight="600" fill="#8a5a00">Unsure</text>
+  <text x="805" y="792" class="sans s">→ Puchho Dadi Se</text>
+
+  <!-- Bedrock -->
+  <rect x="1180" y="210" width="660" height="420" rx="28" class="group" stroke="#d9591c"/>
+  <text x="1210" y="252" class="sans tag" fill="#a8400f">AMAZON BEDROCK</text>
+  <rect x="1220" y="280" width="580" height="96" rx="18" class="box"/>
+  <text x="1250" y="322" class="sans h">Voxtral</text>
+  <text x="1250" y="356" class="sans s">hears Hindi and Hinglish speech</text>
+  <rect x="1220" y="392" width="580" height="96" rx="18" class="box"/>
+  <text x="1250" y="434" class="sans h">Nova Pro</text>
+  <text x="1250" y="468" class="sans s">reads frames, never sees the transcript</text>
+  <rect x="1220" y="504" width="580" height="96" rx="18" class="box"/>
+  <text x="1250" y="546" class="sans h">Nova Lite</text>
+  <text x="1250" y="580" class="sans s">meaning and ingredient names</text>
+
+  <!-- S3 -->
+  <rect x="1180" y="690" width="660" height="160" rx="28" class="group" stroke="#d9591c"/>
+  <text x="1210" y="732" class="sans tag" fill="#a8400f">AMAZON S3</text>
+  <text x="1210" y="778" class="sans h">Private, encrypted media bucket</text>
+  <text x="1210" y="814" class="sans s">video and frames, deleted after 2 days</text>
+
+  <!-- Edges -->
+  <path d="M350 330 L474 330" class="edge"/>
+  <text x="364" y="314" class="sans lbl">HTTPS</text>
+  <path d="M760 380 L760 414" class="edge"/>
+  <path d="M760 520 L760 554" class="edge"/>
+  <path d="M610 660 L610 714" class="edge"/>
+  <path d="M910 660 L910 714" class="edge"/>
+  <path d="M1040 455 L1174 420" class="edge"/>
+  <text x="1092" y="490" class="sans" font-size="18" fill="#6f6256">audio,</text><text x="1092" y="512" class="sans" font-size="18" fill="#6f6256">frames</text>
+  <path d="M1040 495 C 1110 520, 1110 740, 1174 760" class="edge"/>
+  <path d="M1300 850 L1300 895 L215 895 L215 466" class="edge" stroke-dasharray="10 8"/>
+  <text x="560" y="930" class="sans lbl">plays back through signed links that expire in 1 hour</text>
+
+  <!-- Footer -->
+  <rect x="80" y="950" width="560" height="74" rx="37" fill="#fffdf8" stroke="#e8dccb" stroke-width="2"/>
+  <text x="112" y="996" class="sans" font-size="22" fill="#2a211b"><tspan font-weight="700">IAM role</tspan>: Bedrock and S3 only, no keys</text>
+  <rect x="670" y="950" width="560" height="74" rx="37" fill="#fffdf8" stroke="#e8dccb" stroke-width="2"/>
+  <text x="702" y="996" class="sans" font-size="22" fill="#2a211b"><tspan font-weight="700">CloudFormation</tspan>: the whole stack in one file</text>
+  <rect x="1260" y="950" width="580" height="74" rx="37" fill="#fffdf8" stroke="#e8dccb" stroke-width="2"/>
+  <text x="1292" y="996" class="sans" font-size="22" fill="#2a211b"><tspan font-weight="700">Spend caps</tspan>: $2 a day, 160 model calls a job</text>
+</svg>

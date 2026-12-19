@@ -76,6 +76,8 @@ open **Processing details** to show the actual recipe run in the demo.
 
 ## Architecture
 
+![Architecture](docs/architecture.png)
+
 ```mermaid
 flowchart LR
   U[Family's phone or laptop] -->|HTTPS upload| C[Caddy on EC2<br/>TLS, static web]
