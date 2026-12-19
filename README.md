@@ -98,11 +98,11 @@ the main control. The service file keeps jobs for 2 days (`RETENTION_DAYS`).
 
 ## Engine versions
 
-The default pipeline is `2.2.2`. Pick another version with `ANDAAZ_ENGINE`, then restart the API:
+The default pipeline is `2.3.0`. Pick another version with `ANDAAZ_ENGINE`, then restart the API:
 
 | Version | What it is |
 |---|---|
-| `2.2.2` | Default. Matches "when it looks like this" cues to the moment before the addition, and skips recipe introductions. |
+| `2.3.0` | Default. Matches "when it looks like this" cues to the moment before the addition, and skips recipe introductions. A "ye X" cue the addition path cannot place falls back to v2 suggestions. |
 | `2.1.0` | v2 matcher without the second model pass |
 | `2.0.1` | v2 matcher with the model verifier (frozen) |
 | `0.5.4` | Original baseline (frozen) |

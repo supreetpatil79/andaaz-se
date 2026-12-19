@@ -8,7 +8,7 @@ from __future__ import annotations
 from . import compose2, ground2 as g, instructions, lexicon, lexicon2
 from .schema import Boundary, FoodName, FrameObs, Utterance, Word
 
-VERSION = "2.2.2"
+VERSION = "2.3.0"
 MIN_VISIBILITY = 0.60
 MAX_GAP_MS = 1500
 LOOKBACK_MS = 3000
@@ -83,6 +83,22 @@ def _before(ins: instructions.Instruction, events: list[g.Event], frames: list[F
     return result
 
 
+def _fallback(res: g.Result, frames: list[FrameObs]) -> g.Result:
+    """"Ye X ... ab daalo" points at a visible thing, not at a look that must hold until the addition.
+    When the addition path shows nothing for such a cue, offer the general matcher's moments for the
+    family to choose. A state cue ("aisi") keeps showing nothing: only the view before the addition
+    answers it. Searched alone so it cannot bias the order of other steps, and never verified."""
+    if res.moments or res.ins.pointer != "deictic":
+        return res
+    alt = g.ground([res.ins], frames)[0]
+    if not alt.moments:
+        return res
+    alt.level = "suggested"
+    alt.anchor = None
+    alt.reason = f"{res.reason} Possible moments are shown for the family to confirm."
+    return alt
+
+
 def run(utts: list[Utterance], words: list[Word], frames: list[FrameObs], duration_ms: int,
         names: list[FoodName] | None = None, meanings: dict[str, str] | None = None):
     by_time = {f.ms: f for f in frames if 0 <= f.ms < duration_ms}
@@ -98,7 +114,7 @@ def run(utts: list[Utterance], words: list[Word], frames: list[FrameObs], durati
             if i.negated:
                 results.append(g.Result(i, "unresolved", reason="This may be a warning or a condition. Listen before continuing."))
             else:
-                results.append(_before(i, events, ordered) if i.anchor_action else next(ordinary))
+                results.append(_fallback(_before(i, events, ordered), ordered) if i.anchor_action else next(ordinary))
         steps, evidence, ingredients, questions = compose2.compose(
             instrs, results, utts, words, ordered, duration_ms, meanings=meanings)
     by_step = {s.evidence_id: s for s in steps}
