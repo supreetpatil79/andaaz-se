@@ -74,39 +74,73 @@ checks for a structured response from each model. A pass establishes that the
 three APIs responded. Measure recipe quality separately. Use a fresh upload and
 open **Processing details** to show the actual recipe run in the demo.
 
-## Deploy on AWS
+## Architecture
 
-The live site runs on one EC2 `t3.small` (Ubuntu 24.04, `us-east-1`, next to Bedrock):
-
-- **Caddy** serves the web build, proxies `/api/*` to the API and gets a Let's Encrypt certificate.
-- **FastAPI under systemd** runs the pipeline. It uses ffmpeg and SQLite on the instance disk.
-- **Amazon S3** stores each finished job's video and frames in a private, encrypted bucket.
-  - The browser plays them through signed links that last one hour.
-  - A lifecycle rule deletes them after 2 days.
-  - The instance disk is only the processing workspace. Set `ANDAAZ_BUCKET` to enable this; without it, media is served from disk.
-- **An IAM instance role** allows only Bedrock invocation and object access under `jobs/` in that bucket, so there are no keys on the server.
-- **An Elastic IP** gives a stable address. The hostname comes from `sslip.io`.
-
-To set it up:
-
-1. Launch the instance with `deploy/bootstrap.sh` as user data.
-2. Open ports 80 and 443.
-3. Release from a clean checkout:
-
-```bash
-deploy/release.sh <ssh-host> <site-address>
+```mermaid
+flowchart LR
+  U[Family's phone or laptop] -->|HTTPS upload| C[Caddy on EC2<br/>TLS, static web]
+  C -->|/api| A[FastAPI pipeline<br/>ffmpeg, SQLite]
+  A -->|audio pieces| V[Bedrock: Voxtral<br/>Hindi speech]
+  A -->|frames, no transcript| P[Bedrock: Nova Pro<br/>what is on screen]
+  A -->|text| L[Bedrock: Nova Lite<br/>meaning, ingredients]
+  A -->|video, frames| S[(S3 private bucket<br/>2-day expiry)]
+  S -.signed links.-> U
+  A --> G{Grounding engine<br/>words to moment}
+  G -->|confident| R[Recipe card]
+  G -->|unsure| D[Puchho Dadi Se<br/>family confirms]
+  D --> R
+  I[IAM instance role] -.only credential.-> A
 ```
 
-A public upload can spend Bedrock credit, so the daily cap (`MAX_DAILY_USD`, $2 by default) is
-the main control. The service file keeps jobs for 2 days (`RETENTION_DAYS`).
+## Why this design
+
+| Choice | Why | Trade-off |
+|---|---|---|
+| Ask the family instead of guessing | A wrong amount silently ruins a recipe. On the development clips the nearest-timestamp guess makes 5 confident errors; the engine makes 1 and asks about the rest. | More questions for the family |
+| Vision never sees the transcript | Frames are described independently, so "she said ghee" can't make the model see ghee | Each source is weaker alone |
+| Three Bedrock models, one per job | Voxtral handles Hindi speech, Nova Pro reads frames, Nova Lite does cheap text work | Three prompts to maintain |
+| One EC2 instance, SQLite, one worker | A 90 s clip takes about 3 minutes of model calls, so a queue or a cluster adds failure modes and no speed | One job at a time |
+| IAM instance role, no keys | The server can only invoke Bedrock; nothing to leak | Tied to EC2 |
+| Daily spend cap and per-job call cap | A public upload form can't run up a bill | A busy day stops new jobs |
+| Videos deleted after 2 days | Family footage is private; keep only what the family is using | Old links expire |
+| Every step keeps its evidence | Quote, frames, scores and the reason it was or wasn't linked, so a wrong link can be traced | Bigger job records |
+
+## Deploy on AWS
+
+[`deploy/stack.yaml`](deploy/stack.yaml) is a CloudFormation stack in `us-east-1`, next to Bedrock. It creates:
+
+- one EC2 `t3.small` running Ubuntu 24.04, with an encrypted disk and IMDSv2;
+- a private, encrypted S3 bucket for job media, deleted after 2 days by a lifecycle rule;
+- an IAM role limited to Bedrock invocation and object access under `jobs/` in that bucket;
+- a security group that opens 80 and 443, plus SSH from one address range;
+- an Elastic IP. Its output `SiteAddress` is the HTTPS hostname, from `sslip.io`.
+
+On the instance, Caddy gets a Let's Encrypt certificate, serves the web build and proxies `/api/*`
+to the FastAPI service. To create the stack and release the app:
+
+```bash
+aws cloudformation deploy --region us-east-1 --stack-name andaaz-se --template-file deploy/stack.yaml --capabilities CAPABILITY_IAM --parameter-overrides KeyName=<key> SshCidr=<cidr>
+```
+
+```bash
+deploy/release.sh <ssh-host> <SiteAddress>
+```
+
+Put `ANDAAZ_BUCKET=<BucketName output>` in `/opt/andaaz/env` on the instance. Finished jobs then copy their
+video and frames to S3, and the browser fetches them through signed links that last one hour. The instance
+disk stays the processing workspace. Without a bucket, media is served from disk.
+
+`ANDAAZ_SAMPLE_JOB` names a finished job shown as **See an example recipe**. That job is read-only
+and never purged. `MAX_DAILY_USD` ($2 by default) and `RETENTION_DAYS` (2 in the service file)
+limit spend and storage.
 
 ## Engine versions
 
-The default pipeline is `2.2.2`. Pick another version with `ANDAAZ_ENGINE`, then restart the API:
+The default pipeline is `2.3.0`. Pick another version with `ANDAAZ_ENGINE`, then restart the API:
 
 | Version | What it is |
 |---|---|
-| `2.2.2` | Default. Matches "when it looks like this" cues to the moment before the addition, and skips recipe introductions. |
+| `2.3.0` | Default. Matches "when it looks like this" cues to the moment before the addition, and skips recipe introductions. A "ye X" cue the addition path cannot place falls back to v2 suggestions. |
 | `2.1.0` | v2 matcher without the second model pass |
 | `2.0.1` | v2 matcher with the model verifier (frozen) |
 | `0.5.4` | Original baseline (frozen) |

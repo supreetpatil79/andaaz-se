@@ -49,14 +49,28 @@ def _job(job_id: str):
 
 
 RETENTION_DAYS = int(os.environ.get("RETENTION_DAYS", "7"))
+# A finished job shown to visitors as an example: never purged and read-only.
+SAMPLE_JOB = os.environ.get("ANDAAZ_SAMPLE_JOB") or None
+
+
+def _writable(job_id: str) -> None:
+    if job_id == SAMPLE_JOB:
+        raise HTTPException(403, "This is the shared example. Upload your own video to answer or change it.")
 
 
 def recover() -> None:
     with store.db() as c:
         c.execute("update jobs set state = 'interrupted', updated_at = ? where state in ('queued','running')",
                   (store.now(),))
-    purged = pipeline.purge_older_than(RETENTION_DAYS)
+    purged = pipeline.purge_older_than(RETENTION_DAYS, keep=SAMPLE_JOB)
     pipeline.event("-", "startup", purged_jobs=purged, retention_days=RETENTION_DAYS)
+
+
+@app.get("/sample")
+def sample():
+    if not SAMPLE_JOB:
+        raise HTTPException(404, "No example is configured.")
+    return {"id": SAMPLE_JOB}
 
 
 @app.get("/health")
@@ -71,7 +85,7 @@ async def create_job(request: Request, video: UploadFile = File(...), language: 
     length = int(request.headers.get("content-length") or 0)
     if length > media.MAX_BYTES + 1_000_000:
         raise HTTPException(413, "The video is larger than 60 MB.")
-    pipeline.purge_older_than(RETENTION_DAYS)  # a long-running server never restarts to purge
+    pipeline.purge_older_than(RETENTION_DAYS, keep=SAMPLE_JOB)  # a long-running server never restarts to purge
     job_id = uuid.uuid4().hex
     d = pipeline.job_dir(job_id)
     d.mkdir(parents=True)
@@ -128,6 +142,7 @@ def get_job(job_id: str):
 
 @app.post("/jobs/{job_id}/retry", status_code=202)
 def retry(job_id: str):
+    _writable(job_id)
     row = _job(job_id)
     if row["pipeline_key"] != pipeline.PIPELINE_VERSION:
         raise HTTPException(409, "This job used a different engine. Choose the video again to start a new job.")
@@ -146,6 +161,7 @@ class AnswerIn(BaseModel):
 
 @app.post("/jobs/{job_id}/answers")
 def answer(job_id: str, body: AnswerIn):
+    _writable(job_id)
     _job(job_id)
     recipe = store.stage_get(job_id, "recipe")
     q = next((q for q in (recipe or {}).get("questions", []) if q["id"] == body.question_id), None)
@@ -173,7 +189,9 @@ def answer(job_id: str, body: AnswerIn):
 
 def _media(job_id: str, rel: str, media_type: str, missing: str):
     """Serve from S3 through a signed link when the job was copied there, else from disk."""
-    if storage.enabled() and rel in (store.stage_get(job_id, "s3") or {}).get("files", []):
+    # The example job outlives the bucket's 2-day expiry, so it is always served from disk.
+    if (storage.enabled() and job_id != SAMPLE_JOB
+            and rel in (store.stage_get(job_id, "s3") or {}).get("files", [])):
         return RedirectResponse(storage.signed_url(job_id, rel), status_code=307,
                                 headers={"Cache-Control": "private, max-age=600"})
     path = pipeline.job_dir(job_id) / rel
@@ -198,6 +216,7 @@ def frame(job_id: str, frame_id: str):
 
 @app.delete("/jobs/{job_id}", status_code=204)
 def delete_job(job_id: str):
+    _writable(job_id)
     _job(job_id)
     pipeline.delete(job_id)
     return Response(status_code=204)

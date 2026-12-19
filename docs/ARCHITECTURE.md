@@ -63,6 +63,27 @@ for w in words if w is a pointing word:
     w.time = [lo, hi]; w.error = hi − lo
 ```
 
+## Grounding in 2.3.0
+
+2.3.0 fixes two faults that hid most steps in 2.2.2:
+
+- **The tag particle.** The negation guard read the tag particle "ना" ("है ना?", "देखा ना") as "don't".
+  That suspended 9 ordinary steps on the development clips. "ना" / "न" now negates only directly
+  before a verb ("दूध ना डालें"). "नहीं" and "मत" still suspend the whole line.
+- **"ye X ... ab daalo" cues.** These point at a visible thing. When the addition path shows nothing
+  for one, the v2 matcher's moments are offered as suggestions, never verified. State cues
+  ("aisi") still show nothing unless the view before the addition is clear.
+
+Results on the four development clips (11 answerable cues), measured offline on stored inputs:
+
+| | Right moment first | Right moment among choices | Wrong automatic links |
+|---|---|---|---|
+| 2.2.2 | 3/11 | 4/11 | 1 |
+| 2.3.0 | 5/11 | 7/11 | 1 |
+| Nearest timestamp | 6/11 | — | 5 |
+
+These are development clips, not an independent test set.
+
 ## Grounding in 2.2.2
 
 2.2.2 differs from 2.2.1 only in skipping a recipe introduction ("today I'll share a … recipe") that has no action: it names the dish and is not a step.

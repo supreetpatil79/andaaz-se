@@ -102,6 +102,8 @@ function Choose({ onJob, error, setError }: { onJob: (id: string) => void; error
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
+  const [sample, setSample] = useState<string | null>(null)
+  useEffect(() => { void api.sample().then((r) => setSample(r?.id ?? null)) }, [])
   const pick = async (file: File | undefined) => {
     if (!file) return
     setError(null)
@@ -125,8 +127,10 @@ function Choose({ onJob, error, setError }: { onJob: (id: string) => void; error
         <button className="primary" disabled={busy} onClick={() => input.current?.click()}>
           {busy ? 'Uploading…' : 'Choose MP4'}
         </button>
+        {sample ? <button className="chip ghost try" disabled={busy} onClick={() => onJob(sample)}>See an example recipe</button> : null}
         <input ref={input} type="file" accept="video/mp4,video/quicktime" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
         <p className="fine">Or drop it here. Up to 90 seconds, 60 MB, with sound.</p>
+        {sample ? <p className="fine">Example: “Crispy Baby Corn Manchurian” by Kitchen ke kisse (Diksha), <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, trimmed.</p> : null}
         {error ? <p className="error" role="alert">{error}</p> : null}
         <details className="disclosure">
           <summary>What happens to the video</summary>

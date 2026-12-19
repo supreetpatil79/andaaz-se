@@ -1,9 +1,9 @@
-.venv/
+.venv
 __pycache__/
 .pytest_cache/
 node_modules/
 web/dist/
-/data/
+/data
 # Media stays out of Git unless explicitly cleared for redistribution
 *.mp4
 *.mov

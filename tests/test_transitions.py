@@ -142,3 +142,15 @@ def test_ambiguous_observations_cannot_corroborate_a_single_clear_pour():
         if f.ms > 21000:
             f.ambiguity = "might be water"
     assert run(frames)[1][0].level == "suggested"
+
+
+@pytest.mark.parametrize("text, negated", [
+    ("तो ये जो बेबी कॉर्न है ना इसको मैं काट रहा हूँ", False),
+    ("मैंने एड किया ना इसकी कोटिंग देखो", False),
+    ("दूध ना डालें", True),
+    ("दूध न डालें", True),
+])
+def test_tag_particle_na_is_not_a_prohibition(text, negated):
+    from api.instructions import _needs_wording_check
+    _, u = say(text, 1000)
+    assert _needs_wording_check(u) is negated

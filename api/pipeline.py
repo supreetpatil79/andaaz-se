@@ -185,12 +185,12 @@ def delete(job_id: str) -> None:
         c.execute("delete from jobs where id = ?", (job_id,))
 
 
-def purge_older_than(days: int) -> int:
-    """Delete jobs (and their media) last updated more than `days` ago. Returns the count."""
+def purge_older_than(days: int, keep: str | None = None) -> int:
+    """Delete jobs (and their media) last updated more than `days` ago, except `keep`. Returns the count."""
     from datetime import datetime, timedelta, timezone
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
     with store.db() as c:
-        ids = [r["id"] for r in c.execute("select id from jobs where updated_at < ?", (cutoff,))]
+        ids = [r["id"] for r in c.execute("select id from jobs where updated_at < ?", (cutoff,)) if r["id"] != keep]
     for i in ids:
         delete(i)
     return len(ids)
