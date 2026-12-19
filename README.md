@@ -9,6 +9,9 @@ asks the family when it cannot tell.
 
 Live: https://52-203-185-65.sslip.io
 
+**Built on AWS:** Amazon Bedrock (Voxtral for Hindi speech, Nova Pro for vision and checking, Nova Lite
+for text), EC2, IAM role-based access and an Elastic IP.
+
 ## How it works
 
 1. **Speech timeline.** One continuous 16 kHz audio track is split into overlapping pieces around
@@ -93,25 +96,20 @@ deploy/release.sh <ssh-host> <site-address>
 A public upload can spend Bedrock credit, so the daily cap (`MAX_DAILY_USD`, $2 by default) is
 the main control. The service file keeps jobs for 2 days (`RETENTION_DAYS`).
 
-## Review policy
+## Engine versions
 
-The default pipeline is `2.2.2`. It matches conditional cues against the observed addition
-and uses the independent v2 matcher for ordinary actions. Run `.venv/bin/python -m eval.replay`
-to reproduce the [controlled comparison](eval/replay-fixtures.md) without credentials. To replay
-your already processed 2.0.1 jobs offline, run
-`.venv/bin/python -m eval.replay --version 2.0.1 eval/annotations/*.json`.
-The media hashes must have matching completed jobs in the local database. Keep private clips
-and job databases out of Git.
+The default pipeline is `2.2.2`. Pick another version with `ANDAAZ_ENGINE`, then restart the API:
 
-`ANDAAZ_ENGINE=2.1.0 make dev-api` runs the independent v2 matcher (method C) without the
-second model pass. The [development report](docs/ENGINE_V2.md) records two wrong links among
-three promotions from that pass. The family can now resolve suggestions directly while cooking.
-This change has its own cache key. It does not rescore old jobs or change historical reports.
+| Version | What it is |
+|---|---|
+| `2.2.2` | Default. Matches "when it looks like this" cues to the moment before the addition, and skips recipe introductions. |
+| `2.1.0` | v2 matcher without the second model pass |
+| `2.0.1` | v2 matcher with the model verifier (frozen) |
+| `0.5.4` | Original baseline (frozen) |
 
-For the original comparison, start the API with `ANDAAZ_ENGINE=2.0.1 make dev-api`
-(method D) or `ANDAAZ_ENGINE=0.5.4 make dev-api` (baseline). Use the original versions for
-the four-way ablation. Restart the API after changing versions. Retry interrupted jobs with
-their original version, or upload the video again to start with the current version.
+Each version has its own cache key, so old jobs and reports are never rescored. To reproduce the
+comparison offline, run `.venv/bin/python -m eval.replay`. Results are in
+[ENGINE_V2.md](docs/ENGINE_V2.md).
 
 ## API
 
@@ -146,6 +144,10 @@ their original version, or upload the video again to start with the current vers
 
 [Architecture](docs/ARCHITECTURE.md) · [Plan](docs/PLAN.md) · [Write-up](docs/WRITEUP.md) · [Demo script](docs/DEMO.md) ·
 [Evaluation](docs/EVALUATION.md) · [Third-party](THIRD_PARTY.md)
+
+## Built with
+
+Claude Code (Anthropic) was used as a coding agent, to take the design to a tested, deployed system within the hackathon's three days.
 
 ## License
 
