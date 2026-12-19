@@ -258,3 +258,12 @@ def test_verifier_cannot_promote_an_ingredient_claim_without_food_evidence():
 
     _, ev, _, _ = run([(3000, "इतना नमक डालें")], frames, verifier=pick)
     assert ev[0].level != "verified"
+
+
+def test_recipe_introduction_is_not_a_step_in_2_2():
+    text = "आज मैं आपसे शेयर करने वाली हूँ क्रिस्पी चिली बेबी कॉर्न की रेसिपी"
+    with lexicon.using(lexicon2.base_names()):
+        w, u = say(text, 0)
+        assert instructions.extract([u], w, skip_intro=True) == []
+        w2, u2 = say("अब इसमें मैदा डालें, यह इस रेसिपी का राज़ है", 0)
+        assert len(instructions.extract([u2], w2, skip_intro=True)) == 1  # an action keeps it a step
