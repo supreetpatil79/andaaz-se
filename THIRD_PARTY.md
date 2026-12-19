@@ -6,6 +6,7 @@
 |---|---|
 | Amazon Bedrock: Mistral Voxtral Small 24B (`mistral.voxtral-small-24b-2507`) | Speech to text |
 | Amazon Bedrock: Amazon Nova Pro (`us.amazon.nova-pro-v1:0`) | Frame observations |
+| Amazon Bedrock, Amazon Nova Lite (`us.amazon.nova-lite-v1:0`) | English translation and shared ingredient names |
 | Amazon Polly (Kajal voice) | Synthetic test speech in `eval/synthetic` only |
 
 Used under the AWS Customer Agreement and each model's Bedrock end-user license.

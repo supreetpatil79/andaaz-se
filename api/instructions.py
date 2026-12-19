@@ -79,13 +79,39 @@ def _features(raw: list[str]) -> dict:
     }
 
 
-def extract(utts: list[Utterance], words: list[Word]) -> list[Instruction]:
+_NEGATION = {norm(x) for x in lexicon.NEGATIONS} | {"ना", "न", "na", "nhi", "don’t", "dont"}
+
+
+def _needs_wording_check(u: Utterance) -> bool:
+    """A prohibition or a compound negative condition needs a human reading.
+
+    Keep the entire line intact. Inferring scope from just the nearest verb
+    can turn "don't add milk" or "not until X" into an instruction to add it.
+    """
+    for text in (u.text, *u.alternatives):
+        raw = tokens(text)
+        forms = {norm(t) for t in raw}
+        if forms & _NEGATION and (any(lexicon2.action_of(t) for t in raw)
+                                  or forms & {"daalna", "dalna", "daalo", "dalo", "daalein", "daalen"}
+                                  or forms & (lexicon.AMOUNT_REFS | lexicon.STATE_REFS)):
+            return True
+    return False
+
+
+def extract(utts: list[Utterance], words: list[Word], *, guard_negation: bool = False) -> list[Instruction]:
     by_id = {w.id: w for w in words}
     out: list[Instruction] = []
     recent: list[tuple[int, str]] = []   # (ms, entity) most recent last
     for n, u in enumerate(utts):
         toks = [by_id[i] for i in u.word_ids]
         raw = [w.text for w in toks]
+        if guard_negation and _needs_wording_check(u):
+            out.append(Instruction(
+                id=f"i{len(out):02d}", utterance_id=u.id, quote=u.text, word_ids=list(u.word_ids),
+                speech_ms=(u.start_ms, u.end_ms), ref_ms=u.start_ms, ref_word_id=None,
+                pointer=None, action=None, negated=True))
+            recent.clear()
+            continue
         f = _features(raw)
         reading = "primary"
         # A re-transcription with more context may hold the pointing word or the object the
@@ -162,7 +188,7 @@ def extract(utts: list[Utterance], words: list[Word]) -> list[Instruction]:
                 action = None
         elif (pointer in ("state", "deictic") or "ready" in states) and not acts and n + 1 < len(utts):
             nxt = utts[n + 1]
-            if nxt.start_ms - u.end_ms <= NEXT_ACTION_GAP_MS:
+            if nxt.start_ms - u.end_ms <= NEXT_ACTION_GAP_MS and not (guard_negation and _needs_wording_check(nxt)):
                 nf = _features([by_id[i].text for i in nxt.word_ids])
                 adds = [(i, k) for i, k in nf["acts"] if k in ("add", "pour")]
                 if adds and any(x in NEXT_WORDS for x in nf["norms"][:2]):

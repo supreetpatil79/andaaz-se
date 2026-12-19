@@ -44,6 +44,8 @@ def _the(name: str | None) -> str:
 
 
 def step_text(ins: Instruction) -> str:
+    if ins.negated:
+        return "Check the cook’s wording before continuing"
     if ins.anchor_action:
         what = ins.anchor_entity or "the next ingredient"
         if ins.anchor_entity and ins.anchor_entity == ins.entity:
@@ -119,7 +121,7 @@ def compose(instrs: list[Instruction], results: list[Result], utts: list[Utteran
     for n, (ins, res) in enumerate(zip(instrs, results)):
         u = by_utt[ins.utterance_id]
         ref = by_word.get(ins.ref_word_id) if ins.ref_word_id else None
-        speech = SpeechEvidence(quote=u.text, meaning=meanings.get(u.id), word_ids=ins.word_ids,
+        speech = SpeechEvidence(quote=u.text, meaning=None if ins.negated else meanings.get(u.id), word_ids=ins.word_ids,
                                 interval_ms=(u.start_ms, u.end_ms), ref_word=ref.text if ref else None,
                                 ref_ms=(ref.start_ms, ref.end_ms) if ref else None)
         cands = [to_candidate(m) for m in res.moments]
@@ -157,6 +159,10 @@ def compose(instrs: list[Instruction], results: list[Result], utts: list[Utteran
         evidence.append(ev)
         steps.append(Step(index=0, action=step_text(ins), subject=ins.entity, evidence_id=ev.id, status=status,
                           reason=res.reason, clips=Clips(see_ms=see, hear_ms=hear)))
+        if ins.negated:
+            ev.uncertainty.append("possible_negation")
+            steps[-1].status = "needs_confirmation"
+            continue
         amounts = v1.spoken_quantities(u.text, calibration)
         foods = {k for k, q in amounts.items() if q.source == "spoken"}
         for x in (ins.entity, ins.anchor_entity):
@@ -213,7 +219,11 @@ def refresh_questions(steps: list[Step], evidence: list[Evidence], questions: li
         quote = ev.speech.quote if ev.speech else ""
         short = quote if len(quote) <= 60 else quote[:57] + "…"
         real = [c for c in ev.conflicts if c.kind != "omission"]
-        if real:
+        if "possible_negation" in ev.uncertainty:
+            questions.append(Question(id="", evidence_id=ev.id, kind="cue", frame_id=None, clip_ms=None,
+                                      text_en=f'“{short}” — what should we avoid, or wait for?',
+                                      text_hi=f'“{short}” — क्या नहीं करना है या कब तक रुकना है?'))
+        elif real:
             c = real[0]
             questions.append(Question(id="", evidence_id=ev.id, kind="conflict",
                                       frame_id=ev.candidates[0].best_frame_id if ev.candidates else None, clip_ms=None,
@@ -236,7 +246,7 @@ def refresh_questions(steps: list[Step], evidence: list[Evidence], questions: li
 
 
 def apply_answers(evidence: list[Evidence], steps: list[Step], ingredients: list[Ingredient],
-                  questions: list[Question], answers: dict[str, dict]) -> None:
+                  questions: list[Question], answers: dict[str, dict], *, duration_ms: int | None = None) -> None:
     """v2 answers: a chosen candidate frame links the step; other kinds as before."""
     rest = {}
     by_ev = {e.id: e for e in evidence}
@@ -244,7 +254,8 @@ def apply_answers(evidence: list[Evidence], steps: list[Step], ingredients: list
         a = answers.get(q.id)
         if not a:
             continue
-        if q.kind == "choose":
+        if q.kind == "choose" or (q.kind == "cue" and a["status"] == "family_confirmed"
+                                  and a.get("value") in q.review_frames):
             ev = by_ev[q.evidence_id]
             step = next(s for s in steps if s.evidence_id == ev.id)
             ev.confirmation.status, ev.confirmation.value, ev.confirmation.at = a["status"], a.get("value"), a["at"]
@@ -253,13 +264,39 @@ def apply_answers(evidence: list[Evidence], steps: list[Step], ingredients: list
                 ev.visual = VisualEvidence(frame_ids=pick.frame_ids, interval_ms=pick.interval_ms,
                                            best_frame_id=pick.best_frame_id)
                 step.status = "linked"
-                step.clips.see_ms = (max(0, pick.interval_ms[0] - 500), pick.interval_ms[1] + 1_500)
-                step.reason = f"Family chose this moment. Original: {step.reason}"
+                start, end = pick.interval_ms
+                # Avoid padding past a possible pour or the end of the source.
+                stop = max(start + 1, end)
+                step.clips.see_ms = (max(0, start - 500), min(stop, duration_ms) if duration_ms else stop)
+                if ev.speech:
+                    ref = ev.speech.ref_ms or ev.speech.interval_ms
+                    ev.offset_ms = start - ref[0]
+                step.reason = "The family chose this moment."
+            elif a.get("value") in q.review_frames:
+                fid = a["value"]
+                ms = int(fid[1:])
+                end = min(ms + 1000, duration_ms or ms + 1000, ev.boundary.ms if ev.boundary else ms + 1000)
+                step.clips.see_ms = (max(0, ms - 500), end)
+                ev.visual = VisualEvidence(frame_ids=[fid], best_frame_id=fid, interval_ms=(ms, ms))
+                ev.offset_ms = ms - (ev.speech.ref_ms or ev.speech.interval_ms)[0] if ev.speech else None
+                step.status = "linked"
+                step.reason = "The family selected a frame from the original video."
             else:
-                step.reason = f"Family said none of these. {a.get('value') or ''}".strip()
+                step.status = "needs_confirmation"
+                step.clips.see_ms = None
+                ev.visual = None
+                ev.offset_ms = None
+                step.reason = "The family ruled out these moments. Listen to the original instruction."
         elif q.kind == "omission":
+            # The answer belongs to the question, not the unrelated step nearest in time.
+            continue
+        elif q.kind == "quantity" and not q.subject:
             ev = by_ev[q.evidence_id]
-            ev.confirmation.status, ev.confirmation.value, ev.confirmation.at = a["status"], a.get("value"), a["at"]
+            ev.quantity = Quantity(text=a.get("value"), source="family", derivation="Confirmed by family")
+            subject = next(s.subject for s in steps if s.evidence_id == ev.id)
+            for ingredient in ingredients:
+                if ingredient.name == subject and ev.id in ingredient.evidence_ids and ingredient.quantity.source == "unknown":
+                    ingredient.quantity = ev.quantity
         else:
             rest[q.id] = a
     v1.apply_answers(evidence, steps, ingredients, [q for q in questions if q.kind not in ("choose", "omission")], rest)

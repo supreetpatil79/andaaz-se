@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { CuePair } from './CuePair'
 import { api, fmt } from './api'
 import type { Evidence, Interval, Step } from './types'
 
@@ -11,18 +12,16 @@ export function StepPlayer({ jobId, step, evidence, ingredient }: { jobId: strin
   const video = useRef<HTMLVideoElement>(null)
   const [mode, setMode] = useState<Mode>(null)
 
-  // Show the step's own moment before anything is pressed; cancel any playback on step change.
+  // The parent remounts the player when the selected step or its clips change.
+  const at = (step.clips.see_ms?.[0] ?? step.clips.hear_ms?.[0] ?? 0) / 1000
   useEffect(() => {
-    setMode(null)
     const v = video.current
-    const at = (step.clips.see_ms?.[0] ?? step.clips.hear_ms?.[0] ?? 0) / 1000
-    if (v) {
-      const seek = () => { v.currentTime = at }
-      if (v.readyState >= 1) seek()
-      else v.addEventListener('loadedmetadata', seek, { once: true })
-    }
-    return () => { v?.pause() }
-  }, [step.index, step.clips.see_ms, step.clips.hear_ms])
+    if (!v) return
+    const seek = () => { v.currentTime = at }
+    if (v.readyState >= 1) seek()
+    else v.addEventListener('loadedmetadata', seek, { once: true })
+    return () => { v.removeEventListener('loadedmetadata', seek); v.pause() }
+  }, [at])
 
   useEffect(() => {
     const v = video.current
@@ -31,16 +30,19 @@ export function StepPlayer({ jobId, step, evidence, ingredient }: { jobId: strin
     const [start, end] = mode.range
     v.muted = mode.kind === 'see'
     v.currentTime = start / 1000
-    void v.play().catch(() => setMode(null))
+    let active = true
+    const play = () => { void v.play().catch(() => { if (active) setMode(null) }) }
+    play()
     const tick = () => {
-      if (v.currentTime * 1000 >= end) {
-        if (mode.kind === 'see') v.currentTime = start / 1000
-        else { v.pause(); setMode(null); return }
+      if (v.ended || v.currentTime * 1000 >= end) {
+        if (mode.kind === 'hear') { v.pause(); setMode(null); return }
+        v.currentTime = start / 1000
+        if (v.paused) play()
       }
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
-    return () => { cancelAnimationFrame(raf); v.pause() }
+    return () => { active = false; cancelAnimationFrame(raf); v.pause() }
   }, [mode])
 
   const see = step.clips.see_ms
@@ -48,19 +50,26 @@ export function StepPlayer({ jobId, step, evidence, ingredient }: { jobId: strin
   const toggle = (kind: 'see' | 'hear', range: Interval) =>
     setMode((m) => (m?.kind === kind ? null : { kind, range }))
 
+  const paired = step.status === 'linked' && !!evidence.visual
+  const media = (
+    <video ref={video} src={api.video(jobId)} playsInline preload="auto"
+      poster={evidence.visual ? api.frame(jobId, evidence.visual.best_frame_id) : undefined} />
+  )
+
   return (
     <div className="player">
-      <video ref={video} src={api.video(jobId)} playsInline preload="auto"
-        poster={evidence.visual ? api.frame(jobId, evidence.visual.best_frame_id) : undefined} />
+      {paired
+        ? <CuePair evidence={evidence} jobId={jobId} playing={mode?.kind} stop={() => setMode(null)}>{media}</CuePair>
+        : media}
       <div className="player-actions">
-        {see ? (
-          <button className={`chip ${mode?.kind === 'see' ? 'on' : ''}`} onClick={() => toggle('see', see)}>
-            {mode?.kind === 'see' ? 'Stop' : (SEE_LABEL[ingredient ?? ''] ?? 'See what she meant')} · {fmt(see[0])}
-          </button>
-        ) : null}
         {hear ? (
           <button className={`chip ghost ${mode?.kind === 'hear' ? 'on' : ''}`} onClick={() => toggle('hear', hear)}>
-            {mode?.kind === 'hear' ? 'Stop' : 'Hear Dadi'} · {fmt(evidence.speech?.interval_ms[0] ?? hear[0])}
+            {mode?.kind === 'hear' ? 'Stop' : 'Hear Dadi'}{!paired && ' · ' + fmt(evidence.speech?.interval_ms[0] ?? hear[0])}
+          </button>
+        ) : null}
+        {see ? (
+          <button className={`chip ${mode?.kind === 'see' ? 'on' : ''}`} onClick={() => toggle('see', see)}>
+            {mode?.kind === 'see' ? 'Stop' : (SEE_LABEL[ingredient ?? ''] ?? 'See what she meant')}{!paired && ' · ' + fmt(see[0])}
           </button>
         ) : null}
       </div>

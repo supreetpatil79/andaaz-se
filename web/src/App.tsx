@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, fmt } from './api'
+import { MomentPicker } from './MomentPicker'
+import { api } from './api'
+import { ProcessingDetails } from './ProcessingDetails'
+import { RecipeCard } from './RecipeCard'
 import { StepPlayer } from './StepPlayer'
 import { WhyStep } from './WhyStep'
 import type { Answer, Evidence, Job, Question, Recipe } from './types'
@@ -28,6 +31,7 @@ const ING_HI: Record<string, string> = { carrot: 'गाजर', milk: 'दू�
 export default function App() {
   const fromUrl = () => new URLSearchParams(location.search).get('job')
   const [jobId, setJobIdState] = useState<string | null>(fromUrl)
+  const [retryCount, setRetryCount] = useState(0)
   const [job, setJob] = useState<Job | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -62,14 +66,28 @@ export default function App() {
     }
     void poll()
     return () => { ctl.abort(); clearTimeout(timer) }
-  }, [jobId, job?.state === 'queued'])
+  }, [jobId, retryCount])
 
   const reset = () => setJobId(null)
 
   if (jobId && (!JOB_ID.test(jobId) || error === 'No such job.')) return <Missing onBack={reset} />
   if (!jobId) return <Choose onJob={setJobId} error={error} setError={setError} />
-  if (job?.state === 'done' && job.recipe) return <CookAlong recipe={job.recipe} answers={job.answers ?? {}} onBack={reset} onChange={() => api.job(jobId).then(setJob)} />
-  return <Process job={job} error={error} onBack={reset} onRetry={() => api.retry(jobId).then(() => setJob((j) => j && { ...j, state: 'queued', error: null }))} />
+  if (job?.state === 'done' && job.recipe) return <CookAlong recipe={job.recipe} answers={job.answers ?? {}} onBack={reset} onChange={async () => {
+    const updated = await api.job(jobId)
+    if (fromUrl() === jobId) setJob(updated)
+  }} />
+  const retry = async () => {
+    setError(null)
+    try {
+      await api.retry(jobId)
+      if (fromUrl() !== jobId) return
+      setJob((j) => j && { ...j, state: 'queued', error: null })
+      setRetryCount(n => n + 1)
+    } catch (err) {
+      if (fromUrl() === jobId) setError((err as Error).message)
+    }
+  }
+  return <Process job={job} error={error} onBack={reset} onRetry={retry} />
 }
 
 function Choose({ onJob, error, setError }: { onJob: (id: string) => void; error: string | null; setError: (e: string | null) => void }) {
@@ -87,20 +105,28 @@ function Choose({ onJob, error, setError }: { onJob: (id: string) => void; error
       <header className="hero">
         <p className="eyebrow" lang="hi">अंदाज़ से · Andaaz Se</p>
         <h1>What did Dadi mean by <em>“this much”</em>?</h1>
-        <p className="lede">Upload a short video of someone in your family cooking. We link her words to the moment she meant, so the recipe keeps her way of doing it.</p>
+        <p className="lede">Keep her voice, the flick of her spoon and the colour of the carrots just before the milk goes in. Turn a family cooking video into a recipe you can follow.</p>
       </header>
       <section className="card">
+        <p className="eyebrow">01 / Your kitchen</p>
+        <h2>Start with a video</h2>
+        <p>Choose a short clip with the cook speaking in Hindi. Keep the pan and hands in view.</p>
         <button className="primary" disabled={busy} onClick={() => input.current?.click()}>
           {busy ? 'Uploading…' : 'Choose MP4'}
         </button>
-        <input ref={input} type="file" accept="video/mp4,video/quicktime" hidden onChange={(e) => pick(e.target.files?.[0])} />
+        <input ref={input} type="file" accept="video/mp4,video/quicktime" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
         <p className="fine">Up to 90 seconds, 60 MB, with sound.</p>
         {error ? <p className="error" role="alert">{error}</p> : null}
         <details className="disclosure">
           <summary>What happens to the video</summary>
-          <p>The video stays on this computer. Short audio pieces and still frames are sent to Amazon Bedrock (US East) to read speech and describe what is visible. Nothing is published. You can delete the job and its files at any time.</p>
+          <p>The video stays on this computer. Amazon Bedrock receives audio excerpts, resized frames and text for transcription, visual analysis, translation and ingredient matching. The default endpoint is in the US. Nothing is published. Use a recording the cook has agreed to share for processing.</p>
         </details>
       </section>
+      <ol className="guide">
+        <li><strong>Hear her words</strong>Replay the original instruction in her voice.</li>
+        <li><strong>See the cue</strong>Compare the pan before and during an addition when both are visible.</li>
+        <li><strong>Keep the recipe</strong>Confirm missing details with the cook and print a family copy.</li>
+      </ol>
     </main>
   )
 }
@@ -131,21 +157,22 @@ function Process({ job, error, onBack, onRetry }: { job: Job | null; error: stri
   )
 }
 
-function CookAlong({ recipe, answers, onBack, onChange }: { recipe: Recipe; answers: Record<string, Answer>; onBack: () => void; onChange: () => void }) {
+function CookAlong({ recipe, answers, onBack, onChange }: { recipe: Recipe; answers: Record<string, Answer>; onBack: () => void; onChange: () => Promise<void> }) {
   const [i, setI] = useState(0)
-  const [tab, setTab] = useState<'steps' | 'dadi'>('steps')
+  const [tab, setTab] = useState<'steps' | 'dadi' | 'card'>('steps')
   const ev = useMemo(() => Object.fromEntries(recipe.evidence.map((e) => [e.id, e])), [recipe])
   const step = recipe.steps[i]
   const evidence = step ? ev[step.evidence_id] : null
   const ingredient = step?.subject ?? null
   const open = recipe.questions.filter((q) => !answers[q.id])
-  const stepQuestions = step ? open.filter((q) => q.evidence_id === step.evidence_id && !q.subject) : []
+  const choice = recipe.questions.find((q) => q.kind === 'choose' && q.evidence_id === step?.evidence_id)
+  const stepQuestions = step ? open.filter((q) => q.evidence_id === step.evidence_id && q.kind !== 'choose') : []
   const last = i === recipe.steps.length - 1
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
-      if (tab !== 'steps' || ['INPUT', 'TEXTAREA', 'VIDEO'].includes(t.tagName) || t.closest('[role=tablist]')) return
+      if (e.defaultPrevented || t.closest('dialog') || tab !== 'steps' || ['INPUT', 'TEXTAREA', 'VIDEO'].includes(t.tagName) || t.closest('[role=tablist]')) return
       if (e.key === 'ArrowRight') setI((n) => Math.min(recipe.steps.length - 1, n + 1))
       if (e.key === 'ArrowLeft') setI((n) => Math.max(0, n - 1))
     }
@@ -162,24 +189,33 @@ function CookAlong({ recipe, answers, onBack, onChange }: { recipe: Recipe; answ
           <button role="tab" aria-selected={tab === 'dadi'} onClick={() => setTab('dadi')}>
             Puchho Dadi Se {open.length ? <span className="badge">{open.length}</span> : null}
           </button>
+          <button role="tab" aria-selected={tab === 'card'} onClick={() => setTab('card')}>Recipe card</button>
         </nav>
       </header>
 
       {recipe.notes?.map((n) => <p key={n} className="status needs_confirmation">{n}</p>)}
       <div className="cook-body">
+        {tab === 'card' && <RecipeCard recipe={recipe} answers={answers} go={(n) => {
+          setI(n)
+          setTab('steps')
+          window.scrollTo(0, 0)
+        }} />}
         {tab === 'steps' && step && evidence ? (
           <section className="step">
             <p className="count">Step {step.index} of {recipe.steps.length}</p>
+            <progress aria-label="Recipe progress" value={step.index} max={recipe.steps.length} />
             <h2>{step.action}</h2>
             {evidence.speech ? <blockquote lang="hi">“{evidence.speech.quote}”</blockquote> : null}
-            <StepPlayer jobId={recipe.job_id} step={step} evidence={evidence} ingredient={ingredient} />
-            <Status evidence={evidence} status={step.status} reason={step.reason} />
+            <StepPlayer key={JSON.stringify([recipe.job_id, step.evidence_id, step.clips, evidence.visual?.best_frame_id])} jobId={recipe.job_id} step={step} evidence={evidence} ingredient={ingredient} />
+            {choice
+              ? <MomentPicker key={choice.id} jobId={recipe.job_id} question={choice} answer={answers[choice.id]} onSaved={onChange} />
+              : <Status evidence={evidence} status={step.status} reason={step.reason} />}
             {stepQuestions.length ? <button className="link ask-link" onClick={() => setTab('dadi')}>Answer this in Puchho Dadi Se →</button> : null}
             <WhyStep jobId={recipe.job_id} step={step} evidence={evidence} />
             <div className="pager">
               <button disabled={i === 0} onClick={() => setI(i - 1)}>Back</button>
               {last
-                ? <button className="primary" onClick={() => setTab('dadi')}>{open.length ? `Done · ${open.length} question${open.length > 1 ? 's' : ''} for the family` : 'Done · recipe complete'}</button>
+                ? <button className="primary" onClick={() => setTab(open.length ? 'dadi' : 'card')}>{open.length ? `Done · ${open.length} question${open.length > 1 ? 's' : ''} for the family` : 'Done · review recipe'}</button>
                 : <button className="primary" onClick={() => setI(i + 1)}>Next step</button>}
             </div>
           </section>
@@ -209,6 +245,7 @@ function CookAlong({ recipe, answers, onBack, onChange }: { recipe: Recipe; answ
               </li>
             ))}
           </ul>
+          <ProcessingDetails run={recipe.provenance} />
         </aside>
       </div>
     </main>
@@ -216,6 +253,8 @@ function CookAlong({ recipe, answers, onBack, onChange }: { recipe: Recipe; answ
 }
 
 function Status({ evidence, status, reason }: { evidence: Evidence; status: string; reason: string }) {
+  if (status === 'linked' && evidence.level === 'unresolved' && evidence.visual)
+    return <p className="status ok">Frame chosen by the family</p>
   if (evidence.confirmation.status !== 'none')
     return <p className="status ok">Family confirmed{evidence.confirmation.value ? `: ${evidence.confirmation.value}` : ''}</p>
   if (status === 'linked') return null
@@ -225,38 +264,32 @@ function Status({ evidence, status, reason }: { evidence: Evidence; status: stri
   return <p className={`status ${status}`}>{text}</p>
 }
 
-function Ask({ q, jobId, answer, onDone }: { q: Question; jobId: string; answer?: Answer; onDone: () => void }) {
+function Ask({ q, jobId, answer, onDone }: { q: Question; jobId: string; answer?: Answer; onDone: () => Promise<void> }) {
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const max = 200
-  const send = async (status: 'family_confirmed' | 'family_corrected', pick?: string) => {
+  const send = async (status: 'family_confirmed' | 'family_corrected') => {
     setBusy(true)
     setErr(null)
-    try { await api.answer(jobId, q.id, status, pick ?? (value.trim() || undefined)); onDone() }
+    try { await api.answer(jobId, q.id, status, value.trim() || undefined); await onDone() }
     catch (e) { setErr((e as Error).message) }
     finally { setBusy(false) }
   }
+  const browseCue = q.kind === 'cue' && !!q.review_frames?.length && (!answer || answer.status === 'family_confirmed')
   return (
-    <article className={`ask ${answer ? 'answered' : ''}`}>
-      {q.kind === 'choose' ? null : q.frame_id ? <img src={api.frame(jobId, q.frame_id)} alt="The moment in question" /> : <div className="noframe">Not visible in the video</div>}
+    <article className={`ask ${q.kind === 'choose' || browseCue ? 'ask-choice' : answer ? 'answered' : ''}`}>
+      {q.kind === 'choose' || browseCue ? null : q.frame_id ? <img src={api.frame(jobId, q.frame_id)} alt="The moment in question" /> : <div className="noframe">Not visible in the video</div>}
       <div>
         <p className="q" lang="hi">{q.text_hi}</p>
         <p className="q-en">{q.text_en}</p>
-        {answer ? <p className="status ok">Family {answer.status === 'family_confirmed' ? 'confirmed' : 'answered'}{answer.value ? `: ${answer.value === 'none' ? 'none of these' : answer.value}` : ''}</p> : q.kind === 'choose' ? (
-          <>
-            <div className="cand-row">
-              {(q.options ?? []).map((fid, k) => (
-                <button key={fid} className="cand" disabled={busy} onClick={() => send('family_confirmed', fid)}>
-                  <img src={api.frame(jobId, fid)} alt={`Moment ${k + 1} at ${fmt(Number(fid.slice(1)))}`} />
-                  <span>{k + 1} · {fmt(Number(fid.slice(1)))}</span>
-                </button>
-              ))}
-            </div>
-            <button className="chip ghost" disabled={busy} onClick={() => send('family_corrected', 'none')}>None of these</button>
-            {err ? <p className="error" role="alert">{err}</p> : null}
-          </>
-        ) : (
+        {browseCue && <details open={!!answer}>
+          <summary>{answer ? 'Family selection' : 'Find it in the original video'}</summary>
+          <MomentPicker jobId={jobId} question={q} answer={answer} onSaved={onDone} />
+        </details>}
+        {browseCue && answer ? null : q.kind === 'choose' ? (
+          <MomentPicker jobId={jobId} question={q} answer={answer} onSaved={onDone} />
+        ) : answer ? <p className="status ok">Family {answer.status === 'family_confirmed' ? 'confirmed' : 'answered'}{answer.value ? `: ${answer.value}` : ''}</p> : (
           <>
             {q.kind === 'cue' && q.frame_id ? <button className="chip" disabled={busy} onClick={() => send('family_confirmed')}>Yes, this moment</button> : null}
             <label className="answer">
